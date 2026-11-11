@@ -1,3 +1,4 @@
+import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiWorkspace } from "../api.js";
 
@@ -6,7 +7,7 @@ export function useServerDraft(token, area, value, restore) {
     [status, setStatus] = useState(""),
     [error, setError] = useState("");
   const reference = useRef({
-      id: crypto.randomUUID(),
+      id: newSubmissionId(),
       revision: 0,
       complete: false,
     }),
@@ -93,7 +94,7 @@ export function useServerDraft(token, area, value, restore) {
       await apiWorkspace(token, `${area}/drafts/${id}`, "DELETE", { revision });
       if (reference.current.id === id)
         reference.current = {
-          id: crypto.randomUUID(),
+          id: newSubmissionId(),
           revision: 0,
           complete: false,
         };
@@ -114,7 +115,7 @@ export function useServerDraft(token, area, value, restore) {
   }
   function reset() {
     reference.current = {
-      id: crypto.randomUUID(),
+      id: newSubmissionId(),
       revision: 0,
       complete: false,
     };

@@ -1,3 +1,4 @@
+import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { useCallback, useEffect, useState } from "react";
 import {
   apiUploadSupport,
@@ -81,7 +82,7 @@ export function WorkspaceDocuments({
     [reason, setReason] = useState(""),
     [type, setType] = useState("ANEXO"),
     [replace, setReplace] = useState(""),
-    [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
+    [submissionId, setSubmissionId] = useState(() => newSubmissionId());
   const path = `${area}/items/${encodeURIComponent(itemId)}/documents`;
   const refresh = useCallback(
     () => apiWorkspace(token, path).then(setData),
@@ -100,7 +101,7 @@ export function WorkspaceDocuments({
     ) || [];
   const previous = latest.find((d) => d.documentId === replace);
   const changed = () => {
-    setSubmissionId(crypto.randomUUID());
+    setSubmissionId(newSubmissionId());
     setNotice("");
   };
   return (
@@ -210,7 +211,7 @@ export function WorkspaceDocuments({
                   setFile(null);
                   setReason("");
                   setReplace("");
-                  setSubmissionId(crypto.randomUUID());
+                  setSubmissionId(newSubmissionId());
                   await refresh();
                 } catch (e) {
                   setError(e.message);

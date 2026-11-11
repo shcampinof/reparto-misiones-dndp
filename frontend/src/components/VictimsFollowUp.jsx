@@ -1,3 +1,4 @@
+import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { useState } from "react";
 import { apiVictimsAction } from "../api.js";
 import { VictimsPersonFields } from "./VictimsFormatFields.jsx";
@@ -8,10 +9,10 @@ export function VictimsFollowUp({ item, token, busy, run }) {
   const [reason, setReason] = useState("");
   const [supportReference, setSupport] = useState("");
   const [persons, setPersons] = useState([]);
-  const [submissionId, setSubmission] = useState(() => crypto.randomUUID());
+  const [submissionId, setSubmission] = useState(() => newSubmissionId());
   const change = (setter) => (event) => {
     setter(event.target.value);
-    setSubmission(crypto.randomUUID());
+    setSubmission(newSubmissionId());
   };
   const updatePerson = (index, field, value) => {
     setPersons((current) =>
@@ -19,7 +20,7 @@ export function VictimsFollowUp({ item, token, busy, run }) {
         row === index ? { ...person, [field]: value } : person,
       ),
     );
-    setSubmission(crypto.randomUUID());
+    setSubmission(newSubmissionId());
   };
   return (
     <details className="problem-report victims-follow-up">
@@ -117,7 +118,7 @@ export function VictimsFollowUp({ item, token, busy, run }) {
                 setPersons((current) =>
                   current.filter((_, row) => row !== index),
                 );
-                setSubmission(crypto.randomUUID());
+                setSubmission(newSubmissionId());
               }}
             >
               Quitar persona adicional {index + 1}
@@ -130,7 +131,7 @@ export function VictimsFollowUp({ item, token, busy, run }) {
             setPersons((current) => [
               ...current,
               {
-                key: crypto.randomUUID(),
+                key: newSubmissionId(),
                 alias: "",
                 type: "DIRECTA",
                 familyGroup: "",
@@ -138,7 +139,7 @@ export function VictimsFollowUp({ item, token, busy, run }) {
                 phone: "",
               },
             ]);
-            setSubmission(crypto.randomUUID());
+            setSubmission(newSubmissionId());
           }}
         >
           Añadir víctima a la ampliación
@@ -185,7 +186,7 @@ export function VictimsFollowUp({ item, token, busy, run }) {
                 setReason("");
                 setSupport("");
                 setPersons([]);
-                setSubmission(crypto.randomUUID());
+                setSubmission(newSubmissionId());
               },
             )
           }

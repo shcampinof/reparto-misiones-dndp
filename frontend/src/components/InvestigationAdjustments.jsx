@@ -1,3 +1,4 @@
+import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { useState } from "react";
 import {
   apiInvestigationAction,
@@ -88,7 +89,7 @@ export function InvestigationOperations({
         (!grant.validTo || grant.validTo > new Date().toISOString()),
     );
   function send(action, payload, message) {
-    const submissionId = submissionIds[action] || crypto.randomUUID();
+    const submissionId = submissionIds[action] || newSubmissionId();
     setSubmissionIds((current) => ({ ...current, [action]: submissionId }));
     run(
       item.id,

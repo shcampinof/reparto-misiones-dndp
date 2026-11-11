@@ -1,3 +1,4 @@
+import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { MaintenancePanel } from "../components/MaintenancePanel.jsx";
 import { DraftPanel } from "../components/DraftPanel.jsx";
 import { useServerDraft } from "../components/use-server-draft.js";
@@ -960,7 +961,7 @@ function ServiceCatalog({ area, services, specialties }) {
 }
 
 function InvestigationForm({ catalogs, profile, token, run, busy }) {
-  const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
+  const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
   const steps = [
     "Solicitante",
     "Proceso",
@@ -1015,7 +1016,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
       if (data.services) setServices(data.services);
       setServiceRegions(data.serviceRegions || {});
       setStep(Math.min(4, Math.max(0, Number(data.step) || 0)));
-      setSubmissionId(data.submissionId || crypto.randomUUID());
+      setSubmissionId(data.submissionId || newSubmissionId());
       setConfirmed(false);
     },
   );
@@ -1035,7 +1036,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
     );
   const startAnother = () => {
     draft.reset();
-    setSubmissionId(crypto.randomUUID());
+    setSubmissionId(newSubmissionId());
     setServiceRegions({});
     setReceipt(null);
     setStep(0);
@@ -1099,7 +1100,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
       <DraftPanel draft={draft} />
       <WizardProgress steps={steps} current={step} />
       <form
-        onChangeCapture={() => setSubmissionId(crypto.randomUUID())}
+        onChangeCapture={() => setSubmissionId(newSubmissionId())}
         onSubmit={(event) => {
           event.preventDefault();
           if (step < steps.length - 1) return setStep(step + 1);
@@ -1463,7 +1464,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
 }
 
 function VictimsForm({ catalogs, profile, token, run, busy }) {
-  const [submissionId, setSubmissionId] = useState(() => crypto.randomUUID());
+  const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
   const steps = ["RJV", "Proceso", "Personas", "Servicios", "Confirmación"];
   const [step, setStep] = useState(0);
   const [confirmed, setConfirmed] = useState(false);
@@ -1512,7 +1513,7 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
       if (data.documents) setDocuments(data.documents);
       if (data.services) setServices(data.services);
       setStep(Math.min(4, Math.max(0, Number(data.step) || 0)));
-      setSubmissionId(data.submissionId || crypto.randomUUID());
+      setSubmissionId(data.submissionId || newSubmissionId());
       setConfirmed(false);
     },
   );
@@ -1532,7 +1533,7 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
     );
   function startAnother() {
     draft.reset();
-    setSubmissionId(crypto.randomUUID());
+    setSubmissionId(newSubmissionId());
     setForm({
       externalId: "",
       law: "LEY_1448",
@@ -1599,7 +1600,7 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
       <DraftPanel draft={draft} />
       <WizardProgress steps={steps} current={step} />
       <form
-        onChangeCapture={() => setSubmissionId(crypto.randomUUID())}
+        onChangeCapture={() => setSubmissionId(newSubmissionId())}
         onSubmit={(event) => {
           event.preventDefault();
           if (
@@ -2737,7 +2738,7 @@ function VictimsCorrectionAction({
 }) {
   const original = item.submittedRequestData;
   const [open, setOpen] = useState(false);
-  const correctionSubmission = useRef(crypto.randomUUID());
+  const correctionSubmission = useRef(newSubmissionId());
   const [step, setStep] = useState(0);
   const [correctionSummary, setCorrectionSummary] = useState("");
   const [form, setForm] = useState(() => correctionFormFrom(original));
@@ -2797,7 +2798,7 @@ function VictimsCorrectionAction({
           <section
             className="correction-dialog"
             onChangeCapture={() => {
-              correctionSubmission.current = crypto.randomUUID();
+              correctionSubmission.current = newSubmissionId();
             }}
             role="dialog"
             aria-modal="true"
@@ -3995,10 +3996,10 @@ function ExecutorActions({ item, token, busy, run, area }) {
   const [reading, setReading] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [activitySubmission, setActivitySubmission] = useState(() =>
-    crypto.randomUUID(),
+    newSubmissionId(),
   );
   const [deliverySubmission, setDeliverySubmission] = useState(() =>
-    crypto.randomUUID(),
+    newSubmissionId(),
   );
   const action =
     area === "VICTIMAS" ? apiVictimsAction : apiInvestigationAction;
@@ -4011,7 +4012,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
   async function chooseFile(selected) {
     setFile(null);
     setFileError("");
-    setDeliverySubmission(crypto.randomUUID());
+    setDeliverySubmission(newSubmissionId());
     if (!selected) return;
     if (
       !/\.pdf$/i.test(selected.name) ||
@@ -4080,7 +4081,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                 value={observation}
                 onChange={(event) => {
                   setObservation(event.target.value);
-                  setActivitySubmission(crypto.randomUUID());
+                  setActivitySubmission(newSubmissionId());
                 }}
               />
             </label>
@@ -4100,7 +4101,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                   "Actuación registrada correctamente",
                   () => {
                     setObservation("");
-                    setActivitySubmission(crypto.randomUUID());
+                    setActivitySubmission(newSubmissionId());
                     setFeedback(
                       "Actuación registrada. Puede verla en el historial de esta misión.",
                     );
@@ -4118,7 +4119,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                   type="button"
                   onClick={() => {
                     setDeliveryMode("PDF");
-                    setDeliverySubmission(crypto.randomUUID());
+                    setDeliverySubmission(newSubmissionId());
                   }}
                 >
                   Cargar archivo F171
@@ -4127,7 +4128,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                   type="button"
                   onClick={() => {
                     setDeliveryMode("SHAREPOINT");
-                    setDeliverySubmission(crypto.randomUUID());
+                    setDeliverySubmission(newSubmissionId());
                   }}
                 >
                   Ingresar URL de SharePoint
@@ -4141,7 +4142,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                 value={deliveryMode}
                 onChange={(event) => {
                   setDeliveryMode(event.target.value);
-                  setDeliverySubmission(crypto.randomUUID());
+                  setDeliverySubmission(newSubmissionId());
                 }}
               >
                 <option value="REFERENCE">Referencia del documento</option>
@@ -4160,7 +4161,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                 metadata={f171}
                 setMetadata={(updater) => {
                   setF171(updater);
-                  setDeliverySubmission(crypto.randomUUID());
+                  setDeliverySubmission(newSubmissionId());
                 }}
               />
             )}
@@ -4172,7 +4173,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                   value={reference}
                   onChange={(event) => {
                     setReference(event.target.value);
-                    setDeliverySubmission(crypto.randomUUID());
+                    setDeliverySubmission(newSubmissionId());
                   }}
                 />
                 <small>
@@ -4198,7 +4199,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                   }
                   onChange={(event) => {
                     setReference(event.target.value);
-                    setDeliverySubmission(crypto.randomUUID());
+                    setDeliverySubmission(newSubmissionId());
                   }}
                 />
               </label>
@@ -4213,7 +4214,7 @@ function ExecutorActions({ item, token, busy, run, area }) {
                   placeholder="https://su-organizacion.sharepoint.com/..."
                   onChange={(event) => {
                     setSharepointUrl(event.target.value);
-                    setDeliverySubmission(crypto.randomUUID());
+                    setDeliverySubmission(newSubmissionId());
                   }}
                 />
                 <small>
@@ -4285,13 +4286,13 @@ function ImprocedenceAction({ item, token, busy, run }) {
     reason: "",
     description: "",
     supportReference: "",
-    submissionId: crypto.randomUUID(),
+    submissionId: newSubmissionId(),
   });
   const update = (field) => (event) =>
     setForm((current) => ({
       ...current,
       [field]: event.target.value,
-      submissionId: crypto.randomUUID(),
+      submissionId: newSubmissionId(),
     }));
   return (
     <details className="problem-report">

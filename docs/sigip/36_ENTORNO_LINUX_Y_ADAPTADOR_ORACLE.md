@@ -162,3 +162,13 @@ La estructura existente contiene entidades del dominio (`SOLICITUDES`, `SOLICITU
 | `ALERTAS` e `HISTORIAL_ESTADOS` apuntan a solicitud | Revisar outbox transaccional, idempotencia y trazabilidad por ítem, sin equiparar estas tablas al adaptador preparado |
 
 Estas conclusiones se limitan a objetos `USER_*`; no descartan tablas en otros esquemas, sinónimos u otros mecanismos. No se conoce por esta inspección si existen datos operativos ni si el esquema está autorizado como desarrollo dedicado. La migración `SIGIP_*` no adapta esas tablas: se debe decidir entre un esquema de desarrollo aislado para validar el adaptador y un mapeo institucional explícito. No habilitar `ORACLE_ALLOW_EXISTING_SCHEMA`, ejecutar activación, migración o inicialización por el mero éxito de la conexión. SQLite y el servicio se conservan; no se habilitaron identidades sintéticas en Oracle. La inspección SQL queda validada; migración y pruebas transaccionales reales continúan sin ejecutar.
+
+### Corrección de acceso por HTTP/IP a perfiles solicitantes y ejecutores
+
+Se reprodujo en `http://172.31.76.190/` la pantalla en blanco de defensor y RJV: `crypto.randomUUID is not a function`. El navegador no ofrece esa función en un origen HTTP no seguro; localhost de las pruebas anteriores sí se considera seguro. Administración no inicializaba los formularios afectados y lograba entrar.
+
+Se centralizó la generación de identificadores de envíos/borradores/documentos en `frontend/src/utils/submission-id.js`: usa randomUUID cuando está disponible o UUID v4 generado con getRandomValues, sin Math.random. Se sustituyeron sus llamadas en PortalPage y componentes de borradores, documentos, continuaciones y ajustes. No cambia autenticación, permisos, reglas funcionales ni persistencia.
+
+Verificación: lint, formato y build frontend aprobados; `cd frontend && npm run test:http` pasa 9 pruebas de navegador en origen HTTP no loopback, con backend aislado en memoria/puerto 4017. Cubre ocho perfiles, recarga del portal, ausencia de errores JS y UUIDs únicos/formato v4 con ambas ramas. La comprobación adicional sobre la dirección real verificó esos ocho perfiles sin pantalla en blanco ni errores de página. No se ejecutaron pruebas que restablecen la instancia compartida ni se crearon solicitudes en ella.
+
+Se reconstruyó el frontend servido por Express/nginx, sin reinicio del servicio ni cambios en .env, Oracle o SQLite. Para actualizar una pestaña que conserva el JavaScript anterior, recargar la página (Ctrl+F5). El aplicativo continúa con `sqlite-transactional`.

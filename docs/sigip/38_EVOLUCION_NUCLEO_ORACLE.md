@@ -2,6 +2,8 @@
 
 Fecha: 11-nov-2026. **Expansión preparada; no aplicada.** Revisión del incremento 001 para ensayarlo en una copia autorizada de la BD de desarrollo existente. Conserva la vista y las nueve columnas heredadas. No autoriza ejecución, activación, migración de SQLite, inserción de identidades sintéticas ni otros módulos.
 
+**Estado actualizado:** el incremento se aplicó y CASOS se probó en Oracle real bajo la autorización técnica posterior del usuario para `USRADMINBD`. La [sección 9](#9-aplicación-real-en-desarrollo-autorizado) sustituye los bloqueos históricos de copia obligatoria y respaldo previo para esta modalidad. Las secciones anteriores conservan la trazabilidad del diseño y la modalidad de copia; no describen el estado final aplicado.
+
 ## 1. Fuentes, precedencia y autorización
 
 Se reutilizan [mapeo 37](37_MAPEO_ESQUEMA_ORACLE.md), [guía 36](36_ENTORNO_LINUX_Y_ADAPTADOR_ORACLE.md), AGENTS.md y el contrato vigente documentado en 17, con actualizaciones 27/30/33 y adaptador Oracle de `9d009da`. La autorización actual permite preparar la alternativa de evolución de las tablas existentes, en lugar de continuar la recomendación anterior de solicitar otro esquema. **No demuestra que `USRADMINBD` sea exclusivo ni autoriza aplicarle DDL ahora.**
@@ -238,3 +240,60 @@ Revisión de cierre: se revisaron staging, diferencias de trabajo y archivos nue
 No se recibió una configuración independiente de copia, no está definida `SIGIP_ORACLE_REHEARSAL_ENV` y la búsqueda de archivos de ensayo sólo identificó código, pruebas y ejemplo. Esto no demuestra que no exista una copia en infraestructura externa: falta identificarla y autorizarla. La invocación de cierre del CLI en modo `preflight` volvió a rechazar antes de crear el pool con `REHEARSAL_SEPARATE_CONFIG_REQUIRED`; informe privado nuevo bajo `/tmp/sigip-checkpoint-preflight-*.jsonl`. No se ejecutaron preflight SQL, apply, postcheck ni pruebas reales. No se usaron `.env.oracle` o USRADMINBD como sustitutos.
 
 Dependencias del checkpoint: inspección es una herramienta independiente; evolución 001 y su mapeo explican la línea nueva; ejecutor/configuración dependen del módulo relacional para errores y del archivo SQL para el bloque/hash; CASOS y pruebas utilizan conexión/pool existentes. SQL, ejecutor, CASOS, pruebas y guías se conservan juntos para que el checkpoint sea recuperable. No se ejecutó ni activó otra fase.
+
+## 9. Aplicación real en desarrollo autorizado
+
+### Decisión técnica vigente
+
+El usuario confirmó expresamente que **USRADMINBD es el esquema de desarrollo**, autorizó aplicar la expansión, descartó como requisitos de este bloque una nueva copia/aprobación DBA y **difirió el respaldo hasta disponer de la primera versión**. Es autorización técnica de desarrollo: no ratifica reglas P, plazos, coberturas, roles o el CHECK de cinco ampliaciones. No habilita la API completa ni identidades sintéticas institucionales. Se conservan maestros, vista y columnas heredadas.
+
+Se mantiene la modalidad `isolated-copy` con sus evidencias y controles anteriores. Se añade `ORACLE_REHEARSAL_MODE=development` con identidad/esquema configurados, rechazo de SYS/SYSTEM y autorización `USER_AUTHORIZED_DEVELOPMENT_001`, política `deferred-by-user` y revisión de actividad explícitas. Sólo esa modalidad permite USRADMINBD. No requiere ni inventa archivos de respaldo/restauración. El ejemplo `deploy/linux/oracle-development.env.example` deja las confirmaciones sin activar; el ejemplo de copia declara explícitamente `isolated-copy`.
+
+El SQL admite dos conjuntos coherentes de parámetros: copia aislada con evidencia real, o `DESARROLLO_AUTORIZADO_USUARIO / RESPALDO_DIFERIDO_USUARIO / SIN_ACTIVIDAD_TRANSACCIONAL_OBSERVADA`. No presenta el último como un bloqueo global de sesiones. Se ajustó **antes** de aplicar porque el estado real era BASELINE sin tablas/columnas destino; desde su registro en Oracle, el archivo aplicado no se vuelve a modificar. Cualquier cambio estructural futuro exige otro incremento.
+
+### Preparación y límites observados
+
+Git estaba limpio, HEAD `b7fef7e`. Se reutilizaron el mapeo 37, este diseño y el diccionario original contrastado. Se obtuvo un inventario privado de metadatos y conteos antes de modificar archivos. Oracle 19.23.0.0.0, usuario y esquema efectivos USRADMINBD; 28 tablas, 192 columnas de tablas más 7 de vista, 219 restricciones, 52 índices, 24 secuencias. Tablas transaccionales afectadas vacías; 204 funcionarios y maestros con los conteos descritos en sección 2.
+
+Permisos efectivos: existe `CREATE ANY TABLE` (no el específico `CREATE TABLE`); la comprobación reconoce cualquiera de ambos sin conceder privilegios nuevos. Tablespace por defecto DATOS con cuota `MAX_BYTES=-1`, sin necesidad de `UNLIMITED TABLESPACE` global. Las tres dependencias de `V_CARGA_FUNCIONARIOS` son referencias internas legítimas: el verificador no las rechaza por apuntar al propio USRADMINBD. Una copia que apunte al origen sigue siendo rechazada; prechecks SQL mantienen revisión de dependencias/FKs externas visibles, grants, sinónimos, jobs y objetos.
+
+No se dispone de SELECT sobre V$SESSION/V$TRANSACTION (`ORA-00942`): no se certifica ausencia de todas las sesiones externas. Los conteos de las once tablas operativas fueron cero, no se detectó actividad persistida inesperada, el servicio SIGIP siguió en SQLite y el bloque vuelve a comprobar esos conteos antes de DDL. Esta evidencia fundamenta `ACTIVITY_CHECKED`; no se afirmó falsamente que otro administrador detuvo escritores.
+
+Las credenciales existentes se leyeron sin imprimirlas; se creó una configuración privada independiente en `~/.local/state/sigip-development-001/development.env` (600), comprobando su correspondencia, sin sobrescribir `.env` ni `.env.oracle`. Conserva `ORACLE_ALLOW_EXISTING_SCHEMA=false`, `ORACLE_SEED_DEMO=false`, `ENABLE_DEMO_ACCOUNTS=false`. No se usó `activate-oracle.sh`, el migrador `SIGIP_*` ni inicializadores.
+
+### Ejecución y hash aplicado
+
+SHA-256 de los bytes SQL ejecutados y del registro Oracle:
+
+```text
+c1ed4a5216e22bdc1c339b71199efc270bc13c9a0aa0b29e657db016e12dc576
+```
+
+Comandos ejecutados desde `backend` (la aplicación ya está hecha; **no repetir apply**):
+
+```bash
+export SIGIP_ORACLE_REHEARSAL_ENV=/home/RMTDEV/.local/state/sigip-development-001/development.env
+node src/infrastructure/persistence/oracle/evolution/rehearsal-cli.js preflight /home/RMTDEV/.local/state/sigip-development-001/preflight.jsonl
+node src/infrastructure/persistence/oracle/evolution/rehearsal-cli.js apply /home/RMTDEV/.local/state/sigip-development-001/apply.jsonl
+node src/infrastructure/persistence/oracle/evolution/rehearsal-cli.js postcheck /home/RMTDEV/.local/state/sigip-development-001/postcheck.jsonl
+SIGIP_ORACLE_REHEARSAL_LIVE=true node --test test/oracle/relational-live.test.js
+npm run check
+```
+
+Resultados: `PREFLIGHT_OK`, **apply ejecutado una sola vez**, `APPLIED`, postcheck `APPLIED`. No hubo fallo DDL ni estado parcial. `EVOLUCIONES_NUCLEO` contiene una fila `001-caso-solicitud-item` con ese hash. No se reejecutó el bloque completo tras su aplicación.
+
+Objetos agregados: tablas `CASOS`, `ITEMS_SOLICITUD`, `EVOLUCIONES_NUCLEO`; tres columnas anulables en SOLICITUDES; claves y FKs compuestas, CHECKs nuevos, índices e identidades del script. Total posterior: **31 tablas, 260 restricciones, 64 índices y 26 secuencias**. No se retiró ninguna estructura heredada ni se modificó el CHECK de cinco. CASOS e ITEMS_SOLICITUD estaban vacías al terminar la expansión.
+
+### Conservación y pruebas reales
+
+Se compararon inventarios antes/después mediante multiconjuntos de metadatos (no claves ambiguas con POSITION nulo): todas las columnas originales, restricciones y sus columnas, índices y sus columnas, secuencias y definición de vista inspeccionadas permanecen. Las 28 tablas originales conservaron exactamente sus conteos, tanto tras apply como después de las pruebas. Los 204 funcionarios no se consultaron por persona ni se modificaron; el script sólo hizo DDL aditivo y registro de evolución, y los tests sólo escribieron en CASOS. Esto acredita conteos/metadatos y alcance de escrituras, no un respaldo ni una huella de cada dato personal.
+
+La prueba real pasó en tres ejecuciones; la última añadió comprobación explícita de conflicto en `create` y `pool.connectionsInUse === 0` tras conflictos, rollback y validación fallida. Cada ejecución conservó tres marcas técnicas para auditoría: **CASOS tiene 9 registros, todos con prefijo público SIGIP_TEST_**, ITEMS_SOLICITUD sigue con 0 y EVOLUCIONES_NUCLEO con 1. No hubo DELETE ni reutilización de funcionarios. Ningún caso de la transacción abortada quedó confirmado.
+
+Se verificaron contra Oracle real: creación/consulta, nueva conexión y cierre/reapertura del pool con persistencia, reutilización idempotente, dos conexiones concurrentes sobre la misma identidad, separación entre áreas, ceros iniciales/SPOA inválido, conflictos de clave pública e identidad, rollback de unidad fallida y devolución de conexiones. Una confirmación inválida rechazó el bloque antes del DDL y el conteo de objetos no cambió.
+
+Pruebas afectadas con dobles: **13 aprobadas**. Regresión de cierre: lint y formato aprobados, **119 pruebas backend aprobadas, 2 omitidas por sus flags**. Esas omisiones en la suite general no borran la ejecución explícita exitosa de la prueba relacional real; la prueba real del adaptador antiguo SIGIP_* permanece omitida y no validada. No se atribuye a este bloque la normalización o activación de todos los módulos.
+
+Informes y configuración privados bajo `~/.local/state/sigip-development-001/`: inventarios `before.json`, `after-apply.json`, `after-tests.json`, comparaciones, ledger/conteo de CASOS, preflight/apply/postcheck JSONL y logs de pruebas/regresión. No se incorporan a Git ni contienen filas personales de maestros. **No son respaldo.** No existe evidencia de recuperación/restauración realizada en este bloque: se difirió por decisión del usuario. Ante un futuro fallo parcial se debe detener, conservar inventario y actividad y definir recuperación con el estado real; no prometer rollback de DDL ni una restauración inexistente.
+
+El servicio queda activo en SQLite con su configuración intacta. Pendientes reales: respaldo/recuperación en la primera versión según decisión del usuario; mapeo y versiones del resto del contrato, validación de carga y posteriores incrementos. Esta aplicación sólo verifica expansión y CASOS; solicitudes, asignaciones, SSO e interfaz quedan fuera del bloque.

@@ -9,6 +9,7 @@ import {
   runRehearsal,
   sqlFile,
 } from "../../src/infrastructure/persistence/oracle/evolution/rehearsal.js";
+import { verifyTarget } from "../../src/infrastructure/persistence/oracle/evolution/rehearsal.js";
 import { rehearsalConfig } from "../../src/infrastructure/persistence/oracle/evolution/rehearsal-config.js";
 const bytes = readFileSync(sqlFile);
 const config = {
@@ -139,7 +140,8 @@ test("configuración: sin archivo separado, fuente institucional o confirmacione
     });
     writeFileSync(
       file,
-      "ORACLE_USER=SIGIP_COPY\nORACLE_REHEARSAL_SCHEMA=SIGIP_COPY",
+      "ORACLE_USER=SIGIP_COPY\nORACLE_REHEARSAL_SCHEMA=SIGIP_COPY\nORACLE_ALLOW_EXISTING_SCHEMA=false\nORACLE_SEED_DEMO=false\nENABLE_DEMO_ACCOUNTS=false\nORACLE_REHEARSAL_SQL_SHA256=" +
+        config.hash,
     );
     assert.throws(() => rehearsalConfig(file), {
       code: "REHEARSAL_EVIDENCE_REQUIRED",
@@ -205,4 +207,89 @@ test("configuración: evidencia real legible/hash y sin herencia del entorno del
   } finally {
     rmSync(dir, { recursive: true });
   }
+});
+
+test("desarrollo: autorización y respaldo diferido explícitos; USRADMINBD sigue prohibido en copia", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "sigip-dev-"));
+  try {
+    const file = path.join(dir, "dev.env");
+    const env = {
+      ORACLE_REHEARSAL_MODE: "development",
+      ORACLE_USER: "USRADMINBD",
+      ORACLE_PASSWORD: "test-only",
+      ORACLE_CONNECT_STRING: "example.invalid/dev",
+      ORACLE_REHEARSAL_SCHEMA: "USRADMINBD",
+      ORACLE_REHEARSAL_SQL_SHA256: config.hash,
+      ORACLE_ALLOW_EXISTING_SCHEMA: "false",
+      ORACLE_SEED_DEMO: "false",
+      ENABLE_DEMO_ACCOUNTS: "false",
+      ORACLE_DEVELOPMENT_AUTHORIZATION: "USER_AUTHORIZED_DEVELOPMENT_001",
+      ORACLE_DEVELOPMENT_BACKUP_POLICY: "deferred-by-user",
+      ORACLE_DEVELOPMENT_ACTIVITY_CHECKED: "true",
+    };
+    const save = () =>
+      writeFileSync(
+        file,
+        Object.entries(env)
+          .map(([k, v]) => `${k}=${v}`)
+          .join("\n"),
+      );
+    save();
+    const cfg = rehearsalConfig(file);
+    assert.equal(cfg.mode, "development");
+    assert.equal(cfg.evidence.decision.backupPolicy, "deferred-by-user");
+    const p = prepareRehearsal(bytes, cfg);
+    assert.equal(p.binds.arg2, "DESARROLLO_AUTORIZADO_USUARIO");
+    assert.equal(p.binds.arg3, "RESPALDO_DIFERIDO_USUARIO");
+    assert.equal(p.binds.arg4, "SIN_ACTIVIDAD_TRANSACCIONAL_OBSERVADA");
+    env.ORACLE_DEVELOPMENT_BACKUP_POLICY = "";
+    save();
+    assert.throws(() => rehearsalConfig(file), {
+      code: "DEVELOPMENT_AUTHORIZATION_REQUIRED",
+    });
+    env.ORACLE_REHEARSAL_MODE = "isolated-copy";
+    save();
+    assert.throws(() => rehearsalConfig(file), {
+      code: "REHEARSAL_SCHEMA_INVALID",
+    });
+    env.ORACLE_REHEARSAL_MODE = "development";
+    env.ORACLE_USER = env.ORACLE_REHEARSAL_SCHEMA = "SYSTEM";
+    save();
+    assert.throws(() => rehearsalConfig(file), {
+      code: "REHEARSAL_SCHEMA_INVALID",
+    });
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("destino: referencias internas legítimas y CREATE ANY TABLE efectivo, sin aceptar origen desde otra copia", async () => {
+  const c = {
+    async execute(sql) {
+      if (sql.includes("AS ACTOR"))
+        return { rows: [{ ACTOR: "USRADMINBD", SCHEMA: "USRADMINBD" }] };
+      if (sql.includes("SESSION_PRIVS"))
+        return { rows: [{ PRIVILEGE: "CREATE ANY TABLE" }] };
+      if (sql.includes("USER_TS_QUOTAS"))
+        return { rows: [{ MAX_BYTES: -1, BYTES: 100 }] };
+      return { rows: [{ N: 3 }] };
+    },
+  };
+  await verifyTarget(c, "USRADMINBD", "development");
+  await assert.rejects(verifyTarget(c, "USRADMINBD", "isolated-copy"), {
+    code: "REHEARSAL_IDENTITY_MISMATCH",
+  });
+  await assert.rejects(verifyTarget(c, "UNEXPECTED", "development"), {
+    code: "REHEARSAL_IDENTITY_MISMATCH",
+  });
+  const other = {
+    async execute(sql) {
+      if (sql.includes("AS ACTOR"))
+        return { rows: [{ ACTOR: "SIGIP_COPY", SCHEMA: "SIGIP_COPY" }] };
+      return c.execute(sql);
+    },
+  };
+  await assert.rejects(verifyTarget(other, "SIGIP_COPY", "isolated-copy"), {
+    code: "REHEARSAL_SOURCE_DEPENDENCY",
+  });
 });

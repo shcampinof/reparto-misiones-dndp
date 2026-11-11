@@ -6,6 +6,8 @@ Mapeo documental posterior: [37 — Esquema existente y alternativas de integrac
 
 Infraestructura posterior: [38, sección 8 — Ejecutor de ensayo y repositorio relacional de CASOS](38_EVOLUCION_NUCLEO_ORACLE.md#8-infraestructura-ejecutable-y-repositorio-de-casos). Código y pruebas con dobles disponibles; prueba real requiere configuración independiente de copia autorizada. No reemplaza el adaptador `SIGIP_*` ni activa Oracle en el servicio.
 
+Actualización posterior: [38, sección 9 — Aplicación real en desarrollo autorizado](38_EVOLUCION_NUCLEO_ORACLE.md#9-aplicación-real-en-desarrollo-autorizado). Expansión 001 aplicada en `USRADMINBD` y CASOS probado contra Oracle 19.23, con respaldo diferido por decisión expresa del usuario. El servicio permanece en SQLite; este resultado no valida el adaptador antiguo `SIGIP_*` ni autoriza activar toda la API.
+
 ## Decisión y fuentes
 
 El usuario autorizó instalar dependencias, clonar el repositorio en el Linux de desarrollo y preparar Oracle dejando las credenciales faltantes fuera de Git. El cambio es **D técnica**: conserva los flujos y no ratifica reglas P. Se apoya en AGENTS.md, el plan 03, los prompts 07 y la transición 32.

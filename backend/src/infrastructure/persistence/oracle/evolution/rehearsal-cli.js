@@ -33,6 +33,7 @@ try {
   config = rehearsalConfig(process.env.SIGIP_ORACLE_REHEARSAL_ENV);
   prepared = await loadRehearsal(config);
   report.schema = config.schema;
+  report.executionMode = config.mode;
   report.hash = prepared.hash;
   report.evidence = config.evidence;
   pool = await createOraclePool(config.oracle);

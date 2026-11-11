@@ -63,9 +63,18 @@ export function prepareRehearsal(bytes, config) {
     pre,
     binds: {
       arg1: config.schema,
-      arg2: "COPIA_DESARROLLO_AISLADA_REVISADA",
-      arg3: "RESPALDO_RESTAURADO_VERIFICADO",
-      arg4: "ESCRITORES_DETENIDOS",
+      arg2:
+        config.mode === "development"
+          ? "DESARROLLO_AUTORIZADO_USUARIO"
+          : "COPIA_DESARROLLO_AISLADA_REVISADA",
+      arg3:
+        config.mode === "development"
+          ? "RESPALDO_DIFERIDO_USUARIO"
+          : "RESPALDO_RESTAURADO_VERIFICADO",
+      arg4:
+        config.mode === "development"
+          ? "SIN_ACTIVIDAD_TRANSACCIONAL_OBSERVADA"
+          : "ESCRITORES_DETENIDOS",
       arg5: hash,
     },
   };
@@ -100,7 +109,7 @@ export async function evolutionState(connection, hash) {
   return "PARTIAL_OR_DIFFERENT";
 }
 
-export async function verifyTarget(connection, schema) {
+export async function verifyTarget(connection, schema, mode = "isolated-copy") {
   const row = (
     await connection.execute(
       "SELECT SYS_CONTEXT('USERENV','SESSION_USER') AS ACTOR, SYS_CONTEXT('USERENV','CURRENT_SCHEMA') AS SCHEMA FROM DUAL",
@@ -111,7 +120,8 @@ export async function verifyTarget(connection, schema) {
   if (
     row.ACTOR !== schema ||
     row.SCHEMA !== schema ||
-    ["USRADMINBD", "SYS", "SYSTEM"].includes(schema)
+    ["SYS", "SYSTEM"].includes(schema) ||
+    (schema === "USRADMINBD" && mode !== "development")
   )
     throw caseError("REHEARSAL_IDENTITY_MISMATCH");
   const privileges = (
@@ -121,7 +131,10 @@ export async function verifyTarget(connection, schema) {
       queryOptions,
     )
   ).rows.map((r) => r.PRIVILEGE);
-  if (!privileges.includes("CREATE TABLE"))
+  if (
+    !privileges.includes("CREATE TABLE") &&
+    !privileges.includes("CREATE ANY TABLE")
+  )
     throw caseError("REHEARSAL_PRIVILEGES_REQUIRED");
   const quota = (
     await connection.execute(
@@ -142,7 +155,8 @@ export async function verifyTarget(connection, schema) {
       queryOptions,
     )
   ).rows[0].N;
-  if (deps) throw caseError("REHEARSAL_SOURCE_DEPENDENCY");
+  if (deps && schema !== "USRADMINBD")
+    throw caseError("REHEARSAL_SOURCE_DEPENDENCY");
 }
 
 export async function postcheck(connection, hash) {
@@ -185,7 +199,7 @@ export async function runRehearsal(pool, config, mode, prepared) {
   if (!["preflight", "apply", "postcheck"].includes(mode))
     throw caseError("REHEARSAL_MODE_INVALID");
   return withOracleConnection(pool, config.oracle, async (connection) => {
-    await verifyTarget(connection, config.schema);
+    await verifyTarget(connection, config.schema, config.mode);
     if (mode === "postcheck") return postcheck(connection, prepared.hash);
     const state = await evolutionState(connection, prepared.hash);
     if (state !== "BASELINE")

@@ -1,10 +1,12 @@
--- EXPANSION PREPARADA, NO APLICADA. Oracle 19c; revisar docs/sigip/38.
+-- EXPANSION 001. Oracle 19c; revisar docs/sigip/38 antes de ejecutar.
 -- Línea de evolución del esquema existente; NO pertenece a oracle:migrate.
 -- SQL*Plus/SQLcl, sesión dedicada sin DML pendiente. Cinco argumentos obligatorios:
--- 1 esquema DESTINO de la copia autorizada; 2 COPIA_DESARROLLO_AISLADA_REVISADA;
--- 3 RESPALDO_RESTAURADO_VERIFICADO;
--- 4 ESCRITORES_DETENIDOS; 5 SHA-256 del archivo, calculado fuera de Oracle.
--- Las confirmaciones requieren evidencia DBA; no son descubrimiento automático.
+-- 1 esquema DESTINO; 2 COPIA_DESARROLLO_AISLADA_REVISADA o DESARROLLO_AUTORIZADO_USUARIO;
+-- 3 RESPALDO_RESTAURADO_VERIFICADO o RESPALDO_DIFERIDO_USUARIO (sólo desarrollo);
+-- 4 ESCRITORES_DETENIDOS o SIN_ACTIVIDAD_TRANSACCIONAL_OBSERVADA (desarrollo);
+-- 5 SHA-256 del archivo, calculado fuera de Oracle.
+-- Copia: evidencia DBA. Desarrollo: autorización técnica explícita del usuario.
+-- No confundir respaldo diferido con respaldo realizado ni observación con bloqueo global.
 -- DDL tiene COMMIT implícito. ROLLBACK NO revierte DDL ni garantiza atomicidad.
 -- Una falla exige inventariar/restaurar; no reejecutar ni ignorar ORA-00955.
 WHENEVER OSERROR EXIT FAILURE ROLLBACK
@@ -137,11 +139,21 @@ BEGIN
      OR SYS_CONTEXT('USERENV','CURRENT_SCHEMA') <> expected_schema THEN
     RAISE_APPLICATION_ERROR(-20038, 'Usuario/esquema no coincide con el destino de ensayo autorizado');
   END IF;
-  IF NVL(exclusive_review,'FALTA') <> 'COPIA_DESARROLLO_AISLADA_REVISADA'
-     OR NVL(backup_review,'FALTA') <> 'RESPALDO_RESTAURADO_VERIFICADO'
-     OR NVL(maintenance_review,'FALTA') <> 'ESCRITORES_DETENIDOS'
-     OR script_sha IS NULL OR NOT REGEXP_LIKE(script_sha, '^[0-9a-f]{64}$') THEN
-    RAISE_APPLICATION_ERROR(-20038, 'Falta evidencia de aislamiento/respaldo/mantenimiento/hash');
+  IF exclusive_review = 'DESARROLLO_AUTORIZADO_USUARIO' THEN
+    IF NVL(backup_review,'FALTA') <> 'RESPALDO_DIFERIDO_USUARIO'
+       OR NVL(maintenance_review,'FALTA') <> 'SIN_ACTIVIDAD_TRANSACCIONAL_OBSERVADA' THEN
+      RAISE_APPLICATION_ERROR(-20038, 'Falta decision explicita de desarrollo/respaldo diferido/actividad');
+    END IF;
+  ELSIF exclusive_review = 'COPIA_DESARROLLO_AISLADA_REVISADA' THEN
+    IF expected_schema = 'USRADMINBD' OR NVL(backup_review,'FALTA') <> 'RESPALDO_RESTAURADO_VERIFICADO'
+       OR NVL(maintenance_review,'FALTA') <> 'ESCRITORES_DETENIDOS' THEN
+      RAISE_APPLICATION_ERROR(-20038, 'Copia no valida o sin evidencia de respaldo/aislamiento');
+    END IF;
+  ELSE
+    RAISE_APPLICATION_ERROR(-20038, 'Modalidad no autorizada');
+  END IF;
+  IF script_sha IS NULL OR NOT REGEXP_LIKE(script_sha, '^[0-9a-f]{64}$') THEN
+    RAISE_APPLICATION_ERROR(-20038, 'Falta hash verificado del archivo');
   END IF;
   SELECT COUNT(*) INTO n FROM USER_TABLES;
   IF n <> 28 THEN RAISE_APPLICATION_ERROR(-20038, 'Deriva del inventario de 28 tablas'); END IF;

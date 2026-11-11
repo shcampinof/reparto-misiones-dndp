@@ -19,7 +19,7 @@ test(
   {
     skip:
       process.env.SIGIP_ORACLE_REHEARSAL_LIVE !== "true"
-        ? "Requiere copia autorizada, configuración independiente y evolución aplicada"
+        ? "Requiere destino autorizado, configuración independiente y evolución aplicada"
         : false,
   },
   async () => {
@@ -36,7 +36,7 @@ test(
     });
     try {
       await withOracleConnection(pool, config.oracle, async (c) => {
-        await verifyTarget(c, config.schema);
+        await verifyTarget(c, config.schema, config.mode);
         await postcheck(c, prepared.hash);
         const before = (
           await c.execute(
@@ -104,6 +104,15 @@ test(
         ),
         { code: "CASE_PUBLIC_KEY_CONFLICT" },
       );
+      await assert.rejects(
+        work((r) => r.create(input)),
+        { code: "CASE_IDENTITY_CONFLICT" },
+      );
+      assert.equal(
+        pool.connectionsInUse,
+        0,
+        "Conexiones devueltas tras conflictos",
+      );
       const aborted = fixture();
       await assert.rejects(
         work(async (r) => {
@@ -119,6 +128,11 @@ test(
       await assert.rejects(
         work((r) => r.create({ ...fixture(), identifier: "invalid" })),
         { code: "CASE_SPOA_INVALID" },
+      );
+      assert.equal(
+        pool.connectionsInUse,
+        0,
+        "Conexiones devueltas tras rollback y validacion fallida",
       );
       // Complete another operation after failures: connections have returned to the pool.
       assert.deepEqual(

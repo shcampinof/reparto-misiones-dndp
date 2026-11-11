@@ -114,3 +114,26 @@ El commit de código `9d009da` se instaló en Linux desde la rama `codex/oracle-
 El servicio quedó `active` y `enabled`, con `.env` y `.env.oracle` en modo 600. Una prueba sobre la instancia Linux verificó reinicio del servicio, conservación del JWT, recuperación de borrador y PDF sin alterar su hash, reserva del F171, CORS y backup SQLite confirmado. El borrador de verificación se archivó mediante API, conservando su auditoría. Evidencia privada en `~/sigip-verificacion.json` y `~/sigip-backend-verification.log` del usuario del servidor.
 
 El chequeo `oracle:check` se detuvo correctamente por usuario/contraseña pendientes, sin intentar autenticarse ni aplicar DDL. El diagnóstico TCP siguió rechazado para las tres direcciones del hostname proporcionado. La preparación del adaptador no se presenta como conexión Oracle validada.
+
+### Reanudación y diagnóstico del 11-nov-2026
+
+La evidencia anterior describe la instalación inicial. En la reanudación, con credenciales ya introducidas por el usuario, `SIGIP_ENV_FILE=../.env.oracle npm run oracle:check` devuelve `NJS-503`. No se ha comprobado la autenticidad de esas credenciales. El diagnóstico de sólo lectura `python3 deploy/linux/diagnose-oracle.py kannon.defensoria.gov.co 1531` devuelve `ConnectionRefusedError` para `172.31.76.166`, `172.31.76.180` y `172.31.76.181`. El rechazo TCP precede a la autenticación; no permite atribuir el fallo a la contraseña. No se probaron puertos alternativos.
+
+El servicio de usuario sigue activo y `/api/ready` confirma `sqlite-transactional`. No se sustituyeron configuraciones, no se reinició el servicio y no se aplicaron migraciones ni semillas. El árbol inicial estaba limpio en `codex/oracle-linux-development`, HEAD `2ff7978`.
+
+Se incorpora `oracle:inspect`, una herramienta de diagnóstico del núcleo de persistencia (decisión D técnica, fuentes: AGENTS.md y preparación de esquema de esta guía). Consulta exclusivamente metadatos `USER_*`: tablas del usuario conectado, columnas, restricciones y sus columnas, índices y triggers con estado. Incluye nombres ajenos al prefijo SIGIP para apoyar la revisión de un esquema existente. Informa usuario de sesión, esquema actual y versión del servidor. No consulta filas de negocio, cuerpos de triggers ni valores por defecto; no crea objetos, inicializa repositorios ni confirma transacciones. Usa transacción de sólo lectura y libera la conexión también al fallar. El inventario describe objetos del usuario conectado, no objetos de otros esquemas accesibles mediante grants o sinónimos; un DBA debe completar ese alcance si procede.
+
+Secuencia pendiente, sin activar automáticamente la persistencia:
+
+1. DBA/red debe revisar listener/ruta/controles de acceso para el destino entregado `kannon.defensoria.gov.co:1531/DEFSIGIP.defensoria.gov.co`, desde el origen informado `172.31.76.190`. Ese origen procede del diagnóstico previo; esta reanudación no lo vuelve a certificar. No adivinar otro puerto.
+2. Cuando TCP esté disponible, ejecutar desde `backend`:
+
+   ```bash
+   SIGIP_ENV_FILE=../.env.oracle npm run oracle:check
+   SIGIP_ENV_FILE=../.env.oracle npm run oracle:inspect
+   ```
+
+3. Revisar el inventario con DBA, confirmar esquema dedicado, versión y mapeo antes de decidir cualquier DDL. El JSON contiene metadatos internos: conservarlo fuera de Git y con acceso restringido. Una inspección exitosa no autoriza migraciones. No usar `activate-oracle.sh` como diagnóstico: encadena migración, inicialización y cambio de configuración.
+4. Mantener identidades sintéticas deshabilitadas en esquemas institucionales. Validar SQL, bloqueo, rollback, integridad, carga y recuperación en un esquema de pruebas autorizado. El bloqueo global y los fragmentos JSON siguen requiriendo evaluación antes del piloto.
+
+Verificación del incremento: línea base 104 pruebas backend aprobadas y una Oracle real omitida; tras agregar dos pruebas de inspección, `npm run check` pasa lint, formato y 106 pruebas, con la misma prueba real omitida. `npm run build` del frontend pasa. Las 34 pruebas de navegador del despliegue anterior no se volvieron a ejecutar en este incremento de CLI. La herramienta nueva está probada con doble de conexión; el SQL de inspección y migración sigue sin validarse contra Oracle real. No cambian reglas funcionales ni se ratifican pendientes P. SSO, correo, IRIS, SharePoint y almacenamiento documental institucional continúan pendientes.

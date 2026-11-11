@@ -31,7 +31,8 @@ try {
   if (!["preflight", "apply", "postcheck"].includes(report.mode))
     throw Object.assign(new Error(), { code: "REHEARSAL_MODE_INVALID" });
   config = rehearsalConfig(process.env.SIGIP_ORACLE_REHEARSAL_ENV);
-  prepared = await loadRehearsal(config);
+  prepared = await loadRehearsal(config, process.argv[4] || "001");
+  report.increment = prepared.increment;
   report.schema = config.schema;
   report.executionMode = config.mode;
   report.hash = prepared.hash;
@@ -47,7 +48,7 @@ try {
       report.observedState = await withOracleConnection(
         pool,
         config.oracle,
-        (c) => evolutionState(c, prepared.hash),
+        (c) => evolutionState(c, prepared.hash, prepared.increment),
       );
     } catch {
       report.observedState = "UNKNOWN_REQUIRES_REVIEW";

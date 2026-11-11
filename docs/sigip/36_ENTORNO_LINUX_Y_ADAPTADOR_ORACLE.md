@@ -8,6 +8,8 @@ Infraestructura posterior: [38, sección 8 — Ejecutor de ensayo y repositorio 
 
 Actualización posterior: [38, sección 9 — Aplicación real en desarrollo autorizado](38_EVOLUCION_NUCLEO_ORACLE.md#9-aplicación-real-en-desarrollo-autorizado). Expansión 001 aplicada en `USRADMINBD` y CASOS probado contra Oracle 19.23, con respaldo diferido por decisión expresa del usuario. El servicio permanece en SQLite; este resultado no valida el adaptador antiguo `SIGIP_*` ni autoriza activar toda la API.
 
+Incremento posterior: [39 — Persistencia relacional de solicitudes e ítems](39_PERSISTENCIA_SOLICITUDES_ITEMS_ORACLE.md). Evolución 002 aplicada y unidad interna CASO → SOLICITUD → ÍTEMS verificada en Oracle real, con idempotencia, concurrencia y rollback. No es el flujo operativo de radicación/reparto ni cambia la persistencia del servicio.
+
 ## Decisión y fuentes
 
 El usuario autorizó instalar dependencias, clonar el repositorio en el Linux de desarrollo y preparar Oracle dejando las credenciales faltantes fuera de Git. El cambio es **D técnica**: conserva los flujos y no ratifica reglas P. Se apoya en AGENTS.md, el plan 03, los prompts 07 y la transición 32.

@@ -4,6 +4,8 @@ Fecha: 11-nov-2026. **Expansión preparada; no aplicada.** Revisión del increme
 
 **Estado actualizado:** el incremento se aplicó y CASOS se probó en Oracle real bajo la autorización técnica posterior del usuario para `USRADMINBD`. La [sección 9](#9-aplicación-real-en-desarrollo-autorizado) sustituye los bloqueos históricos de copia obligatoria y respaldo previo para esta modalidad. Las secciones anteriores conservan la trazabilidad del diseño y la modalidad de copia; no describen el estado final aplicado.
 
+Evolución siguiente: [39 — Solicitudes e ítems, incremento 002](39_PERSISTENCIA_SOLICITUDES_ITEMS_ORACLE.md). Se resuelve allí la obligatoriedad transitoria de la cabecera sin modificar el archivo ni el hash del incremento 001 aplicado.
+
 ## 1. Fuentes, precedencia y autorización
 
 Se reutilizan [mapeo 37](37_MAPEO_ESQUEMA_ORACLE.md), [guía 36](36_ENTORNO_LINUX_Y_ADAPTADOR_ORACLE.md), AGENTS.md y el contrato vigente documentado en 17, con actualizaciones 27/30/33 y adaptador Oracle de `9d009da`. La autorización actual permite preparar la alternativa de evolución de las tablas existentes, en lugar de continuar la recomendación anterior de solicitar otro esquema. **No demuestra que `USRADMINBD` sea exclusivo ni autoriza aplicarle DDL ahora.**

@@ -33,8 +33,10 @@ export function rehearsalConfig(file) {
   const proofs = {};
   if (mode === "development") {
     if (
-      env.ORACLE_DEVELOPMENT_AUTHORIZATION !==
-        "USER_AUTHORIZED_DEVELOPMENT_001" ||
+      ![
+        "USER_AUTHORIZED_DEVELOPMENT_001",
+        "USER_AUTHORIZED_DEVELOPMENT_002",
+      ].includes(env.ORACLE_DEVELOPMENT_AUTHORIZATION) ||
       env.ORACLE_DEVELOPMENT_BACKUP_POLICY !== "deferred-by-user" ||
       env.ORACLE_DEVELOPMENT_ACTIVITY_CHECKED !== "true"
     )

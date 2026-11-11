@@ -80,7 +80,48 @@ export function prepareRehearsal(bytes, config) {
   };
 }
 
-export async function evolutionState(connection, hash) {
+export async function evolutionState(connection, hash, increment = "001") {
+  if (increment === "002") {
+    const objects = (
+      await connection.execute(
+        "SELECT TABLE_NAME FROM USER_TABLES WHERE TABLE_NAME IN ('SERVICIOS','SERVICIO_VERSIONES','CONSECUTIVOS_SOL','ENVIOS_SOL','REGISTRO_PERSISTENCIA')",
+        {},
+        queryOptions,
+      )
+    ).rows;
+    const columns = (
+      await connection.execute(
+        "SELECT COLUMN_NAME FROM USER_TAB_COLUMNS WHERE (TABLE_NAME='DEFENSORES' AND COLUMN_NAME='CLAVE_PUBLICA') OR (TABLE_NAME='ITEMS_SOLICITUD' AND COLUMN_NAME='FASE_REGISTRO')",
+        {},
+        queryOptions,
+      )
+    ).rows;
+    const ledger = (
+      await connection.execute(
+        "SELECT SCRIPT_SHA256 FROM EVOLUCIONES_NUCLEO WHERE ID=:id",
+        { id: "002-solicitudes-items" },
+        queryOptions,
+      )
+    ).rows;
+    const altered = (
+      await connection.execute(
+        "SELECT COUNT(*) AS N FROM USER_TAB_COLUMNS WHERE (TABLE_NAME='SOLICITUDES' AND COLUMN_NAME IN ('ESPECIALIDAD_ID','ESTADO_ID') AND NULLABLE='Y') OR (TABLE_NAME='SOLICITUDES' AND COLUMN_NAME IN ('CASO_ID','CLAVE_PUBLICA','REVISION') AND NULLABLE='N') OR (TABLE_NAME='ITEMS_SOLICITUD' AND COLUMN_NAME='ESTADO_ID' AND NULLABLE='Y')",
+        {},
+        queryOptions,
+      )
+    ).rows[0].N;
+    if (!objects.length && !columns.length && !ledger.length && altered === 0)
+      return "BASELINE";
+    if (
+      altered === 6 &&
+      objects.length === 5 &&
+      columns.length === 2 &&
+      ledger.length === 1 &&
+      ledger[0].SCRIPT_SHA256 === hash
+    )
+      return "APPLIED";
+    return "PARTIAL_OR_DIFFERENT";
+  }
   const objects = (
     await connection.execute(
       "SELECT OBJECT_NAME FROM USER_OBJECTS WHERE OBJECT_TYPE='TABLE' AND OBJECT_NAME IN ('CASOS','ITEMS_SOLICITUD','EVOLUCIONES_NUCLEO')",
@@ -159,8 +200,8 @@ export async function verifyTarget(connection, schema, mode = "isolated-copy") {
     throw caseError("REHEARSAL_SOURCE_DEPENDENCY");
 }
 
-export async function postcheck(connection, hash) {
-  if ((await evolutionState(connection, hash)) !== "APPLIED")
+export async function postcheck(connection, hash, increment = "001") {
+  if ((await evolutionState(connection, hash, increment)) !== "APPLIED")
     throw caseError("REHEARSAL_PARTIAL");
   const invalid = (
     await connection.execute(
@@ -183,14 +224,23 @@ export async function postcheck(connection, hash) {
       queryOptions,
     )
   ).rows[0].N;
+  const relationNames =
+    increment === "002"
+      ? "'FK_SOL_DEF_AREA_REG','FK_ITEM_SVC_VER','FK_ENVIO_SOL','FK_REG_SOL'"
+      : "'FK_SOL_CASO_AREA','FK_ITEMS_SOL_AREA','FK_ITEMS_ESTADO_AREA'";
   const relations = (
     await connection.execute(
-      "SELECT COUNT(*) AS N FROM USER_CONSTRAINTS WHERE CONSTRAINT_TYPE='R' AND CONSTRAINT_NAME IN ('FK_SOL_CASO_AREA','FK_ITEMS_SOL_AREA','FK_ITEMS_ESTADO_AREA')",
+      `SELECT COUNT(*) AS N FROM USER_CONSTRAINTS WHERE CONSTRAINT_TYPE='R' AND CONSTRAINT_NAME IN (${relationNames})`,
       {},
       queryOptions,
     )
   ).rows[0].N;
-  if (invalid || badConstraints || badIndexes || relations !== 3)
+  if (
+    invalid ||
+    badConstraints ||
+    badIndexes ||
+    relations !== (increment === "002" ? 4 : 3)
+  )
     throw caseError("REHEARSAL_POSTCHECK_FAILED");
   return { state: "APPLIED", hash };
 }
@@ -200,8 +250,13 @@ export async function runRehearsal(pool, config, mode, prepared) {
     throw caseError("REHEARSAL_MODE_INVALID");
   return withOracleConnection(pool, config.oracle, async (connection) => {
     await verifyTarget(connection, config.schema, config.mode);
-    if (mode === "postcheck") return postcheck(connection, prepared.hash);
-    const state = await evolutionState(connection, prepared.hash);
+    if (mode === "postcheck")
+      return postcheck(connection, prepared.hash, prepared.increment);
+    const state = await evolutionState(
+      connection,
+      prepared.hash,
+      prepared.increment,
+    );
     if (state !== "BASELINE")
       throw caseError(
         state === "APPLIED" ? "REHEARSAL_ALREADY_APPLIED" : "REHEARSAL_PARTIAL",
@@ -212,10 +267,24 @@ export async function runRehearsal(pool, config, mode, prepared) {
     // The original block repeats prechecks and performs its own preservation checks
     // BEFORE writing the ledger. Oracle DDL commits cannot be undone by this helper.
     await connection.execute(prepared.block, prepared.binds, queryOptions);
-    return postcheck(connection, prepared.hash);
+    return postcheck(connection, prepared.hash, prepared.increment);
   });
 }
 
-export async function loadRehearsal(config) {
-  return prepareRehearsal(await readFile(sqlFile), config);
+export async function loadRehearsal(config, increment = "001") {
+  if (!["001", "002"].includes(increment))
+    throw caseError("REHEARSAL_INCREMENT_INVALID");
+  if (
+    increment === "002" &&
+    config.mode === "development" &&
+    config.evidence?.decision?.authorization !==
+      "USER_AUTHORIZED_DEVELOPMENT_002"
+  )
+    throw caseError("DEVELOPMENT_AUTHORIZATION_REQUIRED");
+  const file =
+    increment === "001"
+      ? sqlFile
+      : new URL("./002-solicitudes-items.sql", import.meta.url);
+  const prepared = prepareRehearsal(await readFile(file), config);
+  return { ...prepared, increment };
 }

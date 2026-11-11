@@ -2,6 +2,10 @@
 
 Fecha: 11 de noviembre de 2026. Alcance: desarrollo, núcleo común de persistencia y despliegue. No constituye aceptación institucional ni certificación contra la base Oracle real.
 
+Mapeo documental posterior: [37 — Esquema existente y alternativas de integración](37_MAPEO_ESQUEMA_ORACLE.md), basado exclusivamente en metadatos de las 28 tablas de `USRADMINBD`; no autoriza migraciones ni activación.
+
+Infraestructura posterior: [38, sección 8 — Ejecutor de ensayo y repositorio relacional de CASOS](38_EVOLUCION_NUCLEO_ORACLE.md#8-infraestructura-ejecutable-y-repositorio-de-casos). Código y pruebas con dobles disponibles; prueba real requiere configuración independiente de copia autorizada. No reemplaza el adaptador `SIGIP_*` ni activa Oracle en el servicio.
+
 ## Decisión y fuentes
 
 El usuario autorizó instalar dependencias, clonar el repositorio en el Linux de desarrollo y preparar Oracle dejando las credenciales faltantes fuera de Git. El cambio es **D técnica**: conserva los flujos y no ratifica reglas P. Se apoya en AGENTS.md, el plan 03, los prompts 07 y la transición 32.
@@ -137,3 +141,20 @@ Secuencia pendiente, sin activar automáticamente la persistencia:
 4. Mantener identidades sintéticas deshabilitadas en esquemas institucionales. Validar SQL, bloqueo, rollback, integridad, carga y recuperación en un esquema de pruebas autorizado. El bloqueo global y los fragmentos JSON siguen requiriendo evaluación antes del piloto.
 
 Verificación del incremento: línea base 104 pruebas backend aprobadas y una Oracle real omitida; tras agregar dos pruebas de inspección, `npm run check` pasa lint, formato y 106 pruebas, con la misma prueba real omitida. `npm run build` del frontend pasa. Las 34 pruebas de navegador del despliegue anterior no se volvieron a ejecutar en este incremento de CLI. La herramienta nueva está probada con doble de conexión; el SQL de inspección y migración sigue sin validarse contra Oracle real. No cambian reglas funcionales ni se ratifican pendientes P. SSO, correo, IRIS, SharePoint y almacenamiento documental institucional continúan pendientes.
+
+### Conexión e inspección real posteriores al ajuste de configuración
+
+El usuario ajustó `.env.oracle`. Una nueva ejecución de `oracle:check` confirmó conexión Thin y autenticación en Oracle **19.23.0.0.0**, usuario y esquema actual `USRADMINBD`. El comando `oracle:inspect` también terminó correctamente contra Oracle real: 28 tablas, 199 columnas, 226 filas de metadatos de restricciones/columnas (no equivalen a 226 restricciones distintas), 59 filas de índices/columnas y ningún trigger del usuario. No hay tablas `SIGIP_`. El inventario privado queda fuera del repositorio, en `/tmp/sigip-oracle-inspection.json`, con permisos restringidos; puede desaparecer al limpiar temporales. No se consultaron filas de negocio.
+
+La prueba TCP repetida al hostname/puerto anterior sigue rechazada en las tres direcciones. Esa prueba corresponde al destino anterior: no caracteriza la configuración activa ya corregida ni invalida la conexión autenticada. No se publica la cadena de conexión privada.
+
+La estructura existente contiene entidades del dominio (`SOLICITUDES`, `SOLICITUD_VICTIMAS`, `FUNCIONARIOS`, `ANEXOS`, catálogos, historial, alertas y brigadas). El siguiente paso es revisar el mapeo con DBA antes de escribir:
+
+| Evidencia estructural | Brecha respecto del contrato actual |
+|---|---|
+| `SOLICITUDES` contiene `ESPECIALIDAD_ID`, `FUNCIONARIO_ID`, `ESTADO_ID` y fechas de asignación/entrega | No se observa tabla independiente de ítems ni historial independiente de asignaciones; no asumir que una solicitud representa un único encargo |
+| `SOLICITUD_VICTIMAS` apunta a solicitud; `ANEXOS` contiene versión y ruta SharePoint | No se observa estructura explícita de versiones sometidas/aprobadas por ítem; una columna de ruta no acredita integración documental |
+| `ESPECIALIDADES` contiene días y tipo de día; existen estados y relación por área | No se observa política versionada por vigencia/evidencia; los metadatos no prueban aprobación de valores o transiciones |
+| `ALERTAS` e `HISTORIAL_ESTADOS` apuntan a solicitud | Revisar outbox transaccional, idempotencia y trazabilidad por ítem, sin equiparar estas tablas al adaptador preparado |
+
+Estas conclusiones se limitan a objetos `USER_*`; no descartan tablas en otros esquemas, sinónimos u otros mecanismos. No se conoce por esta inspección si existen datos operativos ni si el esquema está autorizado como desarrollo dedicado. La migración `SIGIP_*` no adapta esas tablas: se debe decidir entre un esquema de desarrollo aislado para validar el adaptador y un mapeo institucional explícito. No habilitar `ORACLE_ALLOW_EXISTING_SCHEMA`, ejecutar activación, migración o inicialización por el mero éxito de la conexión. SQLite y el servicio se conservan; no se habilitaron identidades sintéticas en Oracle. La inspección SQL queda validada; migración y pruebas transaccionales reales continúan sin ejecutar.

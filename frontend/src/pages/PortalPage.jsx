@@ -1,3 +1,8 @@
+import {
+  IntakeForm,
+  WizardStepHeading,
+  WizardFailure,
+} from "../components/IntakeWizard.jsx";
 import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { MaintenancePanel } from "../components/MaintenancePanel.jsx";
 import { DraftPanel } from "../components/DraftPanel.jsx";
@@ -21,6 +26,7 @@ import {
 import {
   VictimsCaseFields,
   VictimsPersonFields,
+  VictimsContactFields,
   F171Guidance,
   VictimsFormatSummary,
 } from "../components/VictimsFormatFields.jsx";
@@ -28,7 +34,7 @@ import {
   victimsCaseForm,
   victimsPersonForm,
 } from "../components/victims-form-values.js";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   apiCreateInvestigation,
   apiCreateVictims,
@@ -99,7 +105,7 @@ const CAPABILITIES = {
 };
 
 export default function PortalPage() {
-  const { token, profile, logout } = useAuth();
+  const { token, profile, accounts = [], selectAccount, logout } = useAuth();
   const [data, setData] = useState(null);
   const [area, setArea] = useState(
     profile?.area === "VICTIMAS" ? "VICTIMAS" : "INVESTIGACION",
@@ -108,9 +114,26 @@ export default function PortalPage() {
   const [busy, setBusy] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [tray, setTray] = useState("");
+  const [areaViews, setAreaViews] = useState({});
   const [detail, setDetail] = useState(null);
-  const [filters, setFilters] = useState({});
+  const tray = areaViews[area]?.tray || "";
+  const filters = areaViews[area]?.filters || {};
+  const setFilters = (update) =>
+    setAreaViews((current) => ({
+      ...current,
+      [area]: {
+        ...current[area],
+        filters:
+          typeof update === "function"
+            ? update(current[area]?.filters || {})
+            : update,
+      },
+    }));
+  const setTray = (value) =>
+    setAreaViews((current) => ({
+      ...current,
+      [area]: { ...current[area], tray: value },
+    }));
   const detailOpenerRef = useRef(null);
 
   useEffect(() => {
@@ -131,10 +154,13 @@ export default function PortalPage() {
   const reload = useCallback(async () => {
     const response = await apiDemoBootstrap(token);
     setData(response);
-    if (!response.allowedAreas.includes(area))
-      setArea(response.allowedAreas[0] || "INVESTIGACION");
+    setArea((current) =>
+      response.allowedAreas.includes(current)
+        ? current
+        : response.allowedAreas[0] || "INVESTIGACION",
+    );
     return response;
-  }, [token, area]);
+  }, [token]);
 
   useEffect(() => {
     setLoading(true);
@@ -144,8 +170,6 @@ export default function PortalPage() {
   }, [reload]);
 
   useEffect(() => {
-    setTray("");
-    setFilters({});
     setDetail(null);
   }, [area]);
 
@@ -158,29 +182,52 @@ export default function PortalPage() {
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [detail, closeDetail]);
 
-  async function run(key, action, successMessage, onCommitted) {
+  async function run(key, action, successMessage, onCommitted, onFailure) {
     if (busy) return;
     setBusy(key);
     setMessage("");
     setError("");
+    let committed = false;
     try {
       const result = await action();
+      committed = true;
       onCommitted?.(result);
       await reload();
       setMessage(successMessage);
     } catch (requestError) {
-      setError(requestError.message);
+      if (committed)
+        setError(
+          `La operación se confirmó, pero no se pudo actualizar la bandeja. ${requestError.message}`,
+        );
+      else if (onFailure) onFailure(requestError);
+      else setError(requestError.message);
     } finally {
       setBusy("");
     }
   }
 
   if (loading)
-    return <div className="screen-loader">Cargando el sistema...</div>;
+    return (
+      <div className="screen-loader" role="status">
+        Cargando el sistema...
+      </div>
+    );
   if (!data)
     return (
-      <div className="screen-loader">
-        {error || "No fue posible iniciar el sistema"}
+      <div className="screen-loader" role="alert">
+        <p>{error || "No fue posible iniciar el sistema"}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setError("");
+            setLoading(true);
+            reload()
+              .catch((e) => setError(e.message))
+              .finally(() => setLoading(false));
+          }}
+        >
+          Reintentar carga
+        </button>
       </div>
     );
 
@@ -221,7 +268,22 @@ export default function PortalPage() {
     activeItemCount: 0,
     closedItemCount: 0,
   };
-  const canUseArea = (target) => data.allowedAreas.includes(target);
+  const resultItemCount = visibleRequests.reduce(
+    (count, request) => count + request.items.length,
+    0,
+  );
+  const hasFilters = Object.values(filters).some(Boolean);
+  const isAdmin = profileHas(profile, "ADMINISTRAR_PLATAFORMA", area);
+  const taskDescription = isAdmin
+    ? "Consulte la operación técnica y el estado del sistema."
+    : profileHas(profile, CAPABILITIES.APPROVE_INVESTIGATION, area)
+      ? "Revise informes y siga los encargos de su ámbito."
+      : profileHas(profile, CAPABILITIES.APPROVE_VICTIMS, area)
+        ? "Revise las solicitudes antes del reparto pericial."
+        : profileHas(profile, CAPABILITIES.EXECUTE_INVESTIGATION, area) ||
+            profileHas(profile, CAPABILITIES.EXECUTE_VICTIMS, area)
+          ? "Consulte sus encargos, registre actuaciones y entregue productos."
+          : "Consulte sus solicitudes o radique una nueva.";
 
   return (
     <FilePolicyContext.Provider value={data.filePolicy}>
@@ -229,79 +291,78 @@ export default function PortalPage() {
         className="demo-portal"
         style={{ "--area-accent": AREA_META[area].accent }}
       >
+        <a
+          className="skip-link"
+          href="#bandeja"
+          onClick={(event) => {
+            event.preventDefault();
+            document.getElementById("bandeja")?.focus();
+          }}
+        >
+          Ir a la bandeja
+        </a>
         <header className="demo-header">
           <div className="demo-brand">
-            <div>
-              <strong>Defensoría del Pueblo</strong>
-              <span>SIGIP-DP</span>
-              <small>
-                Gestión investigativa y pericial de la Defensoría del Pueblo
-              </small>
-            </div>
+            <strong>SIGIP-DP</strong>
+            <span>Defensoría del Pueblo</span>
           </div>
-          <nav className="portal-area-tabs" aria-label="Módulos del portal">
-            {Object.entries(AREA_META).map(([id, meta]) => (
-              <button
-                type="button"
-                key={id}
-                className={area === id ? "active" : ""}
-                disabled={!canUseArea(id)}
-                aria-current={area === id ? "page" : undefined}
-                title={
-                  canUseArea(id)
-                    ? `Abrir módulo de ${meta.label}`
-                    : `${meta.label}: no habilitada para esta cuenta`
-                }
-                onClick={() => setArea(id)}
-              >
-                {meta.label}
-              </button>
-            ))}
-          </nav>
+          {data.allowedAreas.length > 1 ? (
+            <nav className="portal-area-tabs" aria-label="Cambiar área">
+              {data.allowedAreas.map((id) => (
+                <button
+                  type="button"
+                  key={id}
+                  className={area === id ? "active" : ""}
+                  aria-current={area === id ? "page" : undefined}
+                  onClick={() => setArea(id)}
+                >
+                  {AREA_META[id].label}
+                </button>
+              ))}
+            </nav>
+          ) : (
+            <span className="header-area">{AREA_META[area].label}</span>
+          )}
           <div className="demo-profile">
-            <span>{profile?.initials || "DE"}</span>
-            <div>
+            {accounts.length > 1 && (
+              <label className="authorized-profile">
+                Perfil autorizado
+                <select
+                  value={profile?.accountId || ""}
+                  onChange={(event) => selectAccount(event.target.value)}
+                >
+                  {accounts.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.roleLabel || account.role} ·{" "}
+                      {account.region || account.area}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <div className="profile-identity">
               <strong>{profile?.fullName || "Usuario"}</strong>
               <small>{profile?.roleLabel || profile?.role}</small>
             </div>
-            <button onClick={logout}>Cerrar sesión</button>
             <NotificationTray
               notifications={data.notifications || []}
               token={token}
               onChanged={reload}
             />
+            <button type="button" onClick={logout}>
+              Cerrar sesión
+            </button>
           </div>
         </header>
 
         <main className="demo-content">
-          <section className="area-heading">
+          <section className="area-heading" aria-label="Contexto de trabajo">
             <div>
-              <small>Área activa</small>
-              <h1>{AREA_META[area].label}</h1>
-              <p>{AREA_META[area].subtitle}</p>
+              <h1>
+                {isAdmin ? "Administración técnica" : AREA_META[area].label}
+              </h1>
+              <p>{taskDescription}</p>
             </div>
-            {data.storage?.resettable !== false &&
-              profileHas(profile, CAPABILITIES.RESET, area) && (
-                <button
-                  className="reset-demo"
-                  disabled={Boolean(busy)}
-                  onClick={() => {
-                    if (
-                      window.confirm(
-                        "¿Restablecer la información inicial? Se descartarán los cambios realizados en esta sesión.",
-                      )
-                    ) {
-                      run(
-                        "reset",
-                        () => apiResetDemo(token),
-                        "Información inicial restablecida correctamente",
-                      );
-                    }
-                  }}
-                >
-                  Restablecer información inicial
-                </button>
-              )}
           </section>
 
           {(message || error) && (
@@ -314,97 +375,154 @@ export default function PortalPage() {
             </div>
           )}
 
-          <section className="demo-kpis">
-            <Kpi
-              label="Solicitudes visibles"
-              value={dashboard.requestCount}
-              tone="blue"
-            />
-            <Kpi
-              label="Ítems pendientes"
-              value={dashboard.pendingItemCount}
-              tone="amber"
-            />
-            <Kpi
-              label="Ítems en gestión"
-              value={dashboard.activeItemCount}
-              tone="purple"
-            />
-            <Kpi
-              label="Ítems cerrados"
-              value={dashboard.closedItemCount}
-              tone="green"
-            />
-          </section>
+          {Object.keys(AREA_META).map((target) => {
+            const canCreate =
+              data.allowedAreas.includes(target) &&
+              profileHas(
+                profile,
+                target === "INVESTIGACION"
+                  ? CAPABILITIES.CREATE_INVESTIGATION
+                  : CAPABILITIES.CREATE_VICTIMS,
+                target,
+              );
+            if (!canCreate) return null;
+            const Form =
+              target === "INVESTIGACION" ? InvestigationForm : VictimsForm;
+            return (
+              <details
+                className="intake-entry"
+                key={target}
+                hidden={area !== target}
+              >
+                <summary>
+                  Nueva solicitud de{" "}
+                  {target === "INVESTIGACION" ? "investigación" : "víctimas"}
+                </summary>
+                <Form
+                  catalogs={data.catalogs}
+                  profile={profile}
+                  token={token}
+                  run={run}
+                  busy={Boolean(busy)}
+                />
+              </details>
+            );
+          })}
 
-          {area === "INVESTIGACION" && data.supervision && (
-            <InvestigationSupervision
-              supervision={data.supervision}
-              token={token}
-            />
+          {isAdmin && (
+            <section
+              className="technical-workspace"
+              aria-label="Administración técnica"
+            >
+              <MaintenancePanel token={token} defaultOpen />
+              {data.storage?.resettable !== false &&
+                profileHas(profile, CAPABILITIES.RESET, area) && (
+                  <details className="workspace-disclosure reset-section">
+                    <summary>Restablecer datos iniciales</summary>
+                    <p>
+                      Esta operación descarta los cambios y requiere
+                      confirmación.
+                    </p>
+                    <button
+                      className="reset-demo"
+                      disabled={Boolean(busy)}
+                      onClick={() => {
+                        if (
+                          window.confirm(
+                            "¿Restablecer la información inicial? Se descartarán los cambios realizados en esta sesión.",
+                          )
+                        ) {
+                          run(
+                            "reset",
+                            () => apiResetDemo(token),
+                            "Información inicial restablecida correctamente",
+                          );
+                        }
+                      }}
+                    >
+                      Restablecer información inicial
+                    </button>
+                  </details>
+                )}
+            </section>
           )}
 
-          {area === "INVESTIGACION" &&
-            profileHas(profile, CAPABILITIES.CREATE_INVESTIGATION, area) && (
-              <InvestigationForm
-                catalogs={data.catalogs}
-                profile={profile}
-                token={token}
-                run={run}
-                busy={Boolean(busy)}
-              />
+          <div className="workspace-tools" aria-label="Consultas del área">
+            <details className="workspace-disclosure">
+              <summary>
+                Resumen del área · {dashboard.requestCount} solicitudes
+              </summary>
+              <dl className="demo-kpis">
+                <Kpi
+                  label="Solicitudes visibles"
+                  value={dashboard.requestCount}
+                />
+                <Kpi
+                  label="Ítems pendientes"
+                  value={dashboard.pendingItemCount}
+                />
+                <Kpi
+                  label="Ítems en gestión"
+                  value={dashboard.activeItemCount}
+                />
+                <Kpi label="Ítems cerrados" value={dashboard.closedItemCount} />
+              </dl>
+            </details>
+            {area === "INVESTIGACION" && data.supervision && (
+              <details className="workspace-disclosure">
+                <summary>Supervisión y cobertura</summary>
+                <InvestigationSupervision
+                  supervision={data.supervision}
+                  token={token}
+                />
+              </details>
             )}
-          {area === "VICTIMAS" &&
-            profileHas(profile, CAPABILITIES.CREATE_VICTIMS, area) && (
-              <VictimsForm
-                catalogs={data.catalogs}
-                profile={profile}
-                token={token}
-                run={run}
-                busy={Boolean(busy)}
-              />
-            )}
-
-          {area === "INVESTIGACION" && (
-            <InvestigationRoleWorkspace
-              profile={profile}
-              requests={requests}
+            {area === "INVESTIGACION" &&
+              (profileHas(profile, CAPABILITIES.VIEW_PROBLEMS, area) ||
+                profileHas(profile, CAPABILITIES.VIEW_EXCEPTIONS, area) ||
+                profileHas(profile, CAPABILITIES.VIEW_INDICATORS, area)) && (
+                <details className="workspace-disclosure">
+                  <summary>Seguimiento operativo</summary>
+                  <InvestigationRoleWorkspace
+                    profile={profile}
+                    requests={requests}
+                  />
+                </details>
+              )}
+            <ServiceCatalog
               area={area}
+              services={data.serviceCatalog?.services || []}
+              specialties={data.serviceCatalog?.specialties || []}
             />
-          )}
+            {area === "INVESTIGACION" &&
+              profileHas(profile, "EXPORTAR_INVESTIGACION", area) && (
+                <details className="workspace-disclosure">
+                  <summary>Control y exportación</summary>
+                  <InvestigationControl
+                    requests={requests}
+                    token={token}
+                    catalogs={data.catalogs}
+                  />
+                </details>
+              )}
+          </div>
 
-          {profileHas(profile, "ADMINISTRAR_PLATAFORMA", area) && (
-            <MaintenancePanel token={token} />
-          )}
-          <ServiceCatalog
-            area={area}
-            services={data.serviceCatalog?.services || []}
-            specialties={data.serviceCatalog?.specialties || []}
-          />
-
-          {area === "INVESTIGACION" &&
-            profileHas(profile, "EXPORTAR_INVESTIGACION", area) && (
-              <InvestigationControl
-                requests={requests}
-                token={token}
-                catalogs={data.catalogs}
-              />
-            )}
-
-          <section className="request-section">
+          <section
+            className="request-section"
+            id="bandeja"
+            tabIndex={-1}
+            aria-labelledby="inbox-title"
+          >
             <div className="section-title">
               <div>
-                <small>Bandeja del rol</small>
-                <h2>Solicitudes y encargos</h2>
+                <h2 id="inbox-title">Solicitudes y encargos</h2>
               </div>
-              <span>{requests.length} caso(s) visibles</span>
+              <span>
+                {requests.length} solicitudes ·{" "}
+                {requests.reduce((n, r) => n + r.items.length, 0)} encargos en
+                su alcance
+              </span>
             </div>
-            <RequestFilters
-              statusLabels={STATUS_LABELS}
-              requests={requests}
-              filters={filters}
-              setFilters={setFilters}
-            />
             <nav className="role-trays" aria-label="Bandejas del rol">
               {TRAYS.map((entry) => (
                 <button
@@ -419,32 +537,62 @@ export default function PortalPage() {
                 </button>
               ))}
             </nav>
-            {visibleRequests.length === 0 ? (
+            <RequestFilters
+              statusLabels={STATUS_LABELS}
+              requests={requests}
+              filters={filters}
+              setFilters={setFilters}
+            />
+            <p className="result-count" role="status" aria-live="polite">
+              {resultItemCount}{" "}
+              {resultItemCount === 1 ? "encargo en" : "encargos en"}{" "}
+              {visibleRequests.length}{" "}
+              {visibleRequests.length === 1 ? "solicitud" : "solicitudes"} ·{" "}
+              {TRAYS.find((entry) => entry.id === activeTray)?.label}
+              {hasFilters ? " · filtros aplicados" : ""}
+            </p>
+            {visibleRequests.length === 0 && (
               <div className="presentable-empty">
-                <strong>Sin casos en esta bandeja</strong>
+                <strong>
+                  {hasFilters
+                    ? "No hay coincidencias con estos filtros"
+                    : "Sin encargos en esta bandeja"}
+                </strong>
                 <p>
-                  El rol no tiene registros en la etapa seleccionada. Puede
-                  consultar otra bandeja sin cambiar sus permisos.
+                  {hasFilters
+                    ? "Cambie la búsqueda o limpie los filtros para ver los encargos de esta etapa."
+                    : "Seleccione otra bandeja para consultar las demás etapas."}
                 </p>
-              </div>
-            ) : (
-              <div className="request-grid">
-                {visibleRequests.map((request) => (
-                  <RequestCard
-                    key={request.id}
-                    request={request}
-                    profile={profile}
-                    token={token}
-                    busy={busy}
-                    run={run}
-                    catalogs={data.catalogs}
-                    onOpenDetail={(itemId, opener) =>
-                      openDetail(request.id, itemId, opener)
-                    }
-                  />
-                ))}
+                {hasFilters && (
+                  <button type="button" onClick={() => setFilters({})}>
+                    Quitar filtros de búsqueda
+                  </button>
+                )}
               </div>
             )}
+            <div className="request-grid">
+              {data.requests.map((request) => (
+                <RequestCard
+                  key={request.id}
+                  request={request}
+                  visibleItemIds={
+                    new Set(
+                      visibleRequests
+                        .find((entry) => entry.id === request.id)
+                        ?.items.map((item) => item.id) || [],
+                    )
+                  }
+                  profile={profile}
+                  token={token}
+                  busy={busy}
+                  run={run}
+                  catalogs={data.catalogs}
+                  onOpenDetail={(itemId, opener) =>
+                    openDetail(request.id, itemId, opener)
+                  }
+                />
+              ))}
+            </div>
           </section>
 
           <footer className="demo-disclaimer">
@@ -467,13 +615,12 @@ export default function PortalPage() {
   );
 }
 
-function Kpi({ label, value, tone }) {
+function Kpi({ label, value }) {
   return (
-    <article className={`demo-kpi ${tone}`}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <i />
-    </article>
+    <div className="demo-kpi">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
   );
 }
 
@@ -844,7 +991,10 @@ function InvestigationSupervision({ supervision, token }) {
 }
 
 function ServiceCatalog({ area, services, specialties }) {
-  const [search, setSearch] = useState("");
+  const [searches, setSearches] = useState({});
+  const search = searches[area] || "";
+  const setSearch = (value) =>
+    setSearches((current) => ({ ...current, [area]: value }));
   const normalize = (value) =>
     value
       .toLocaleLowerCase("es")
@@ -860,103 +1010,94 @@ function ServiceCatalog({ area, services, specialties }) {
     ).includes(normalize(search)),
   );
   return (
-    <section className="service-catalog">
-      <div className="section-title">
-        <div>
-          <small>Catálogo publicado y vigente</small>
-          <h2>Servicios disponibles</h2>
-        </div>
-        <span>{areaServices.length} servicio(s)</span>
-      </div>
-      <details>
-        <summary>Consultar alcance, requisitos y producto</summary>
-        <label className="catalog-search">
-          Buscar en el catálogo
-          <input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Servicio o especialidad"
-          />
-        </label>
-        <div className="service-catalog-grid">
-          {filtered.map((service) => (
-            <article key={service.id}>
-              <details className="catalog-service-detail">
-                <summary>
-                  <strong>{service.name}</strong>
-                  <small>
+    <details className="workspace-disclosure service-catalog">
+      <summary>Servicios disponibles · {areaServices.length}</summary>
+      <p>Catálogo vigente: consulte alcance, requisitos y producto.</p>
+      <label className="catalog-search">
+        Buscar en el catálogo
+        <input
+          type="search"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder="Servicio o especialidad"
+        />
+      </label>
+      <div className="service-catalog-grid">
+        {filtered.map((service) => (
+          <article key={service.id}>
+            <details className="catalog-service-detail">
+              <summary>
+                <strong>{service.name}</strong>
+                <small>
+                  {service.specialtyIds
+                    .map((id) => names.get(id) || id)
+                    .join(" · ")}
+                </small>
+              </summary>
+              <p>{service.description}</p>
+              <dl>
+                <div>
+                  <dt>Especialidad o disciplina</dt>
+                  <dd>
                     {service.specialtyIds
                       .map((id) => names.get(id) || id)
-                      .join(" · ")}
-                  </small>
-                </summary>
-                <p>{service.description}</p>
-                <dl>
-                  <div>
-                    <dt>Especialidad o disciplina</dt>
-                    <dd>
-                      {service.specialtyIds
-                        .map((id) => names.get(id) || id)
-                        .join(", ")}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Servicios o actividades incluidas</dt>
-                    <dd>
-                      <ul>
-                        {service.activities.map((activity) => (
-                          <li key={activity}>{activity}</li>
-                        ))}
-                      </ul>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Requisitos</dt>
-                    <dd>
-                      <ul>
-                        {service.requirements.map((requirement) => (
-                          <li key={requirement}>{requirement}</li>
-                        ))}
-                      </ul>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Exclusiones</dt>
-                    <dd>
-                      <ul>
-                        {service.exclusions.map((exclusion) => (
-                          <li key={exclusion}>{exclusion}</li>
-                        ))}
-                      </ul>
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Producto esperado</dt>
-                    <dd>{service.product}</dd>
-                  </div>
-                  <div>
-                    <dt>Cobertura y plazo</dt>
-                    <dd>
-                      {service.coverage.label}. Plazo parametrizable por
-                      servicio
-                    </dd>
-                  </div>
-                </dl>
-                <small>
-                  Versión {service.version} · vigente desde {service.validFrom}
-                </small>
-              </details>
-            </article>
-          ))}
-        </div>
-        {!filtered.length && (
-          <p className="catalog-search">
-            No hay servicios que coincidan con la búsqueda.
-          </p>
-        )}
-      </details>
-    </section>
+                      .join(", ")}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Servicios o actividades incluidas</dt>
+                  <dd>
+                    <ul>
+                      {service.activities.map((activity) => (
+                        <li key={activity}>{activity}</li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Requisitos</dt>
+                  <dd>
+                    <ul>
+                      {service.requirements.map((requirement) => (
+                        <li key={requirement}>{requirement}</li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Exclusiones</dt>
+                  <dd>
+                    <ul>
+                      {service.exclusions.map((exclusion) => (
+                        <li key={exclusion}>{exclusion}</li>
+                      ))}
+                    </ul>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Producto esperado</dt>
+                  <dd>{service.product}</dd>
+                </div>
+                <div>
+                  <dt>Cobertura y plazo</dt>
+                  <dd>
+                    {service.coverage.label}. Plazo parametrizable por servicio
+                  </dd>
+                </div>
+              </dl>
+              <small>
+                Versión {service.version} · vigente desde {service.validFrom}
+              </small>
+            </details>
+          </article>
+        ))}
+      </div>
+      {!filtered.length && (
+        <p className="catalog-search">
+          No hay servicios que coincidan con la búsqueda.
+        </p>
+      )}
+    </details>
   );
 }
 
@@ -969,9 +1110,18 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
     "Servicios",
     "Confirmación",
   ];
-  const [step, setStep] = useState(0);
+  const [step, setRawStep] = useState(0);
+  const [maxStep, setMaxStep] = useState(0);
+  const [failure, setFailure] = useState(null);
+  const [reading, setReading] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const setStep = (next) => {
+    setRawStep(next);
+    setMaxStep((current) => Math.max(current, next));
+    setConfirmed(false);
+    setFailure(null);
+  };
   const [form, setForm] = useState({
     identifierType: "SPOA",
     spoa: "110016000049202600099",
@@ -1015,19 +1165,20 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
       if (data.documents) setDocuments(data.documents);
       if (data.services) setServices(data.services);
       setServiceRegions(data.serviceRegions || {});
-      setStep(Math.min(4, Math.max(0, Number(data.step) || 0)));
+      const restoredStep = Math.min(4, Math.max(0, Number(data.step) || 0));
+      setStep(restoredStep);
+      setMaxStep(restoredStep);
       setSubmissionId(data.submissionId || newSubmissionId());
       setConfirmed(false);
     },
   );
-  const update = (key) => (event) =>
-    setForm((current) => ({
-      ...current,
-      [key]:
-        event.target.type === "checkbox"
-          ? event.target.checked
-          : event.target.value,
-    }));
+  const update = (key) => (event) => {
+    const value =
+      event.target.type === "checkbox"
+        ? event.target.checked
+        : event.target.value;
+    setForm((current) => ({ ...current, [key]: value }));
+  };
   const toggleService = (serviceId) =>
     setServices((current) =>
       current.includes(serviceId)
@@ -1040,6 +1191,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
     setServiceRegions({});
     setReceipt(null);
     setStep(0);
+    setMaxStep(0);
     setConfirmed(false);
     setForm((current) => ({
       ...current,
@@ -1064,7 +1216,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
   if (receipt)
     return (
       <section
-        className="creation-panel wizard-panel"
+        className="creation-panel wizard-panel intake-receipt"
         aria-label="Confirmación de radicación"
       >
         <div className="panel-copy">
@@ -1074,6 +1226,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
             Identificador del proceso: {receipt.externalId}. Consulte el
             resultado del reparto de cada servicio en la bandeja de solicitudes.
           </p>
+          <ReceiptItems receipt={receipt} />
         </div>
         <button
           type="button"
@@ -1088,22 +1241,42 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
   return (
     <section className="creation-panel wizard-panel">
       <div className="panel-copy">
-        <small>
-          Paso {step + 1} de {steps.length}
-        </small>
         <h2>Radicar solicitud de investigación</h2>
-        <p>
-          Al radicar, el sistema intenta el reparto de cada servicio por
-          separado.
-        </p>
       </div>
-      <DraftPanel draft={draft} />
-      <WizardProgress steps={steps} current={step} />
-      <form
-        onChangeCapture={() => setSubmissionId(newSubmissionId())}
+      <DraftPanel draft={draft} busy={busy || reading} />
+      <WizardProgress
+        steps={steps}
+        current={step}
+        setStep={setStep}
+        busy={busy || reading}
+      />
+      <WizardStepHeading
+        steps={steps}
+        current={step}
+        instructions={[
+          "Verifique sus datos e identifique a las personas relacionadas con el caso.",
+          "Identifique el proceso. Si usa SPOA, conserve sus 21 dígitos, incluidos los ceros iniciales.",
+          "Describa hechos, hipótesis y labores. Complete los datos que correspondan al enfoque y prioridad elegidos.",
+          "Seleccione los servicios, su cobertura y los soportes. Cada servicio tendrá seguimiento independiente.",
+          "Compruebe los datos y soportes. Al radicar se intentará el reparto de cada servicio.",
+        ]}
+      />
+      <WizardFailure error={failure} />
+      <IntakeForm
+        step={step}
+        busy={busy || reading}
+        onChangeCapture={(event) => {
+          if (event.target.hasAttribute("data-intake-confirmation")) return;
+          setSubmissionId(newSubmissionId());
+          setConfirmed(false);
+          setFailure(null);
+        }}
         onSubmit={(event) => {
           event.preventDefault();
-          if (step < steps.length - 1) return setStep(step + 1);
+          if (step < steps.length - 1)
+            return setStep(
+              Number(event.nativeEvent.submitter?.dataset.nextStep) || step + 1,
+            );
           run(
             "create-inv",
             () =>
@@ -1140,6 +1313,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
               setReceipt(result.request);
               draft.complete();
             },
+            (requestError) => setFailure({ message: requestError.message }),
           );
         }}
       >
@@ -1174,6 +1348,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
                 aria-label="SPOA u otro identificador"
                 type="text"
                 inputMode={form.identifierType === "SPOA" ? "numeric" : "text"}
+                title="El SPOA debe contener 21 dígitos numéricos, incluidos los ceros iniciales."
                 pattern={
                   form.identifierType === "SPOA" ? "[0-9]{21}" : undefined
                 }
@@ -1183,6 +1358,10 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
                 value={form.spoa}
                 onChange={update("spoa")}
               />
+              <small>
+                Seleccione «Otro identificador» si el proceso no utiliza SPOA.
+                No se eliminan ceros iniciales.
+              </small>
             </label>
             <label>
               Proceso o caso
@@ -1230,7 +1409,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
         )}
         {step === 2 && (
           <div className="wizard-fields full-width">
-            <label>
+            <label className="wide-field">
               Hechos
               <textarea
                 aria-label="Hechos"
@@ -1277,6 +1456,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
               <label>
                 Enfoque diferencial
                 <textarea
+                  aria-label="Enfoque diferencial"
                   value={form.differentialDetail}
                   onChange={update("differentialDetail")}
                 />
@@ -1407,6 +1587,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
             <DocumentsEditor
               documents={documents}
               setDocuments={setDocuments}
+              onProcessing={setReading}
               catalog={catalogs.investigationDocumentTypes}
             />
           </>
@@ -1418,29 +1599,16 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
             persons={persons}
             documents={documents}
             serviceCount={services.length}
+            services={services}
+            catalogs={catalogs}
+            serviceRegions={serviceRegions}
+            onEdit={setStep}
             area="INVESTIGACION"
           >
-            <ul>
-              {services.map((service) => (
-                <li key={service}>
-                  {
-                    catalogs.investigationServices.find(
-                      (entry) => entry.id === service,
-                    )?.label
-                  }{" "}
-                  ·{" "}
-                  {
-                    catalogs.regions.find(
-                      (entry) =>
-                        entry.id === (serviceRegions[service] || form.region),
-                    )?.label
-                  }
-                </li>
-              ))}
-            </ul>
             <label className="check-field">
               <input
                 type="checkbox"
+                data-intake-confirmation
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
@@ -1452,13 +1620,22 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
           step={step}
           last={steps.length - 1}
           setStep={setStep}
-          busy={busy}
+          maxStep={maxStep}
+          busy={busy || reading}
           disabled={
-            !services.length || (step === steps.length - 1 && !confirmed)
+            (step === 3 && !services.length) ||
+            (step === steps.length - 1 && (!confirmed || !services.length))
+          }
+          hint={
+            step === 3 && !services.length
+              ? "Seleccione al menos un servicio para continuar."
+              : step === 4 && !confirmed
+                ? "Marque la confirmación después de revisar la información."
+                : undefined
           }
           finalLabel="Radicar solicitud"
         />
-      </form>
+      </IntakeForm>
     </section>
   );
 }
@@ -1466,10 +1643,26 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
 function VictimsForm({ catalogs, profile, token, run, busy }) {
   const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
   const steps = ["RJV", "Proceso", "Personas", "Servicios", "Confirmación"];
-  const [step, setStep] = useState(0);
+  const [step, setRawStep] = useState(0);
+  const [maxStep, setMaxStep] = useState(0);
+  const [failure, setFailure] = useState(null);
+  const [reading, setReading] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [receipt, setReceipt] = useState(null);
+  const setStep = (next) => {
+    setRawStep(next);
+    setMaxStep((current) => Math.max(current, next));
+    setConfirmed(false);
+    setFailure(null);
+  };
   const [documentError, setDocumentError] = useState("");
+  const documentErrorRef = useRef(null);
+  useEffect(() => {
+    if (documentError) {
+      documentErrorRef.current?.focus();
+      documentErrorRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [documentError]);
   const [form, setForm] = useState({
     externalId: "RAD-2026-0004",
     law: "LEY_1448",
@@ -1503,6 +1696,16 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
     { type: "F163", reference: "REF-FORM-2026-0004" },
   ]);
   const [services, setServices] = useState(["SVC_VIC_EVALUACION_PSICOLOGICA"]);
+  useEffect(() => {
+    if (
+      documents.some(
+        (document) =>
+          ["F163", "FORMATO_SOLICITUD"].includes(document.type) &&
+          document.reference?.trim(),
+      )
+    )
+      setDocumentError("");
+  }, [documents]);
   const draft = useServerDraft(
     token,
     "VICTIMAS",
@@ -1512,19 +1715,20 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
       if (data.persons) setPersons(data.persons);
       if (data.documents) setDocuments(data.documents);
       if (data.services) setServices(data.services);
-      setStep(Math.min(4, Math.max(0, Number(data.step) || 0)));
+      const restoredStep = Math.min(4, Math.max(0, Number(data.step) || 0));
+      setStep(restoredStep);
+      setMaxStep(restoredStep);
       setSubmissionId(data.submissionId || newSubmissionId());
       setConfirmed(false);
     },
   );
-  const update = (key) => (event) =>
-    setForm((current) => ({
-      ...current,
-      [key]:
-        event.target.type === "checkbox"
-          ? event.target.checked
-          : event.target.value,
-    }));
+  const update = (key) => (event) => {
+    const value =
+      event.target.type === "checkbox"
+        ? event.target.checked
+        : event.target.value;
+    setForm((current) => ({ ...current, [key]: value }));
+  };
   const toggleService = (serviceId) =>
     setServices((current) =>
       current.includes(serviceId)
@@ -1559,12 +1763,13 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
     setConfirmed(false);
     setDocumentError("");
     setStep(0);
+    setMaxStep(0);
     setReceipt(null);
   }
   if (receipt)
     return (
       <section
-        className="creation-panel victims"
+        className="creation-panel victims intake-receipt"
         aria-label="Confirmación de solicitud de Víctimas"
       >
         <div className="panel-copy">
@@ -1574,6 +1779,7 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
             Radicado: {receipt.externalId}. La solicitud está pendiente de
             aprobación previa del PAG; el reparto se ejecutará después del aval.
           </p>
+          <ReceiptItems receipt={receipt} />
           <button
             type="button"
             className="primary-demo"
@@ -1588,19 +1794,36 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
   return (
     <section className="creation-panel victims wizard-panel">
       <div className="panel-copy">
-        <small>
-          Paso {step + 1} de {steps.length}
-        </small>
         <h2>Crear solicitud de servicio pericial</h2>
-        <p>
-          El envío conserva el aval previo; al aprobar, el sistema ejecuta el
-          reparto.
-        </p>
       </div>
-      <DraftPanel draft={draft} />
-      <WizardProgress steps={steps} current={step} />
-      <form
-        onChangeCapture={() => setSubmissionId(newSubmissionId())}
+      <DraftPanel draft={draft} busy={busy || reading} />
+      <WizardProgress
+        steps={steps}
+        current={step}
+        setStep={setStep}
+        busy={busy || reading}
+      />
+      <WizardStepHeading
+        steps={steps}
+        current={step}
+        instructions={[
+          "Verifique los datos del representante judicial que enviará la solicitud.",
+          "Identifique el proceso y complete el F163 según el caso. Indique la audiencia si está programada.",
+          "Registre las personas, sus núcleos familiares y los datos de contacto. Complete los antecedentes y datos financieros que correspondan.",
+          "Seleccione los peritajes, cobertura y soportes. El F163 debe acompañar el envío a revisión del PAG.",
+          "Revise personas, servicios y documentos. La aprobación del PAG ocurre antes del reparto pericial.",
+        ]}
+      />
+      <WizardFailure error={failure} />
+      <IntakeForm
+        step={step}
+        busy={busy || reading}
+        onChangeCapture={(event) => {
+          if (event.target.hasAttribute("data-intake-confirmation")) return;
+          setSubmissionId(newSubmissionId());
+          setConfirmed(false);
+          setFailure(null);
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           if (
@@ -1618,7 +1841,10 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
             return;
           }
           setDocumentError("");
-          if (step < steps.length - 1) return setStep(step + 1);
+          if (step < steps.length - 1)
+            return setStep(
+              Number(event.nativeEvent.submitter?.dataset.nextStep) || step + 1,
+            );
           run(
             "create-vic",
             () =>
@@ -1660,6 +1886,7 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
               setReceipt(result.request);
               draft.complete();
             },
+            (requestError) => setFailure({ message: requestError.message }),
           );
         }}
       >
@@ -1711,7 +1938,7 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
                 />
               </label>
             )}
-            <label>
+            <label className="wide-field">
               Hechos
               <textarea value={form.facts} onChange={update("facts")} />
             </label>
@@ -1748,10 +1975,37 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
                 ))}
               </select>
             </label>
-            {documentError && <p role="alert">{documentError}</p>}
+            {documentError && (
+              <div
+                className="wizard-error-summary"
+                role="alert"
+                tabIndex={-1}
+                ref={documentErrorRef}
+              >
+                <p>{documentError}</p>
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    const row = event.currentTarget
+                      .closest("form")
+                      .querySelector(".document-row");
+                    const control = Array.from(
+                      row?.querySelectorAll("input,select") || [],
+                    ).find(
+                      (input) =>
+                        !input.disabled && input.getClientRects().length,
+                    );
+                    control?.focus();
+                  }}
+                >
+                  Ir al formato F163
+                </button>
+              </div>
+            )}
             <VictimsDocumentsEditor
               documents={documents}
               setDocuments={setDocuments}
+              onProcessing={setReading}
               catalog={catalogs.victimDocumentTypes}
             />
           </>
@@ -1763,11 +2017,15 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
             persons={persons}
             documents={documents}
             serviceCount={services.length}
+            services={services}
+            catalogs={catalogs}
+            onEdit={setStep}
             area="VICTIMAS"
           >
             <label className="check-field">
               <input
                 type="checkbox"
+                data-intake-confirmation
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
@@ -1779,44 +2037,95 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
           step={step}
           last={steps.length - 1}
           setStep={setStep}
-          busy={busy}
+          maxStep={maxStep}
+          busy={busy || reading}
           disabled={
-            !services.length || (step === steps.length - 1 && !confirmed)
+            (step === 3 && !services.length) ||
+            (step === steps.length - 1 && (!confirmed || !services.length))
+          }
+          hint={
+            step === 3 && !services.length
+              ? "Seleccione al menos un servicio para continuar."
+              : step === 4 && !confirmed
+                ? "Marque la confirmación después de revisar la información."
+                : undefined
           }
           finalLabel="Enviar a aprobación previa"
         />
-      </form>
+      </IntakeForm>
     </section>
   );
 }
 
-function WizardProgress({ steps, current }) {
+function WizardProgress({ steps, current, setStep, busy }) {
   return (
-    <ol className="wizard-progress" aria-label="Progreso de la radicación">
+    <ol
+      className="wizard-progress"
+      style={{ "--wizard-steps": steps.length }}
+      aria-label="Progreso de la radicación"
+    >
       {steps.map((label, index) => (
         <li
           key={label}
           className={
             index === current ? "active" : index < current ? "complete" : ""
           }
+          aria-current={index === current ? "step" : undefined}
         >
-          <span>{index + 1}</span>
-          {label}
+          {setStep && index < current ? (
+            <button
+              className="wizard-step-button"
+              type="button"
+              disabled={busy}
+              onClick={() => setStep(index)}
+              aria-label={`Volver al paso ${index + 1}: ${label}`}
+            >
+              <span>{index + 1}</span>
+              <span className="step-label">{label}</span>
+            </button>
+          ) : (
+            <span
+              className="step-indicator"
+              aria-label={`Paso ${index + 1}: ${label}`}
+            >
+              <span>{index + 1}</span>
+              <span className="step-label">{label}</span>
+            </span>
+          )}
         </li>
       ))}
     </ol>
   );
 }
 
-function WizardNavigation({ step, last, setStep, busy, disabled, finalLabel }) {
+function WizardNavigation({
+  step,
+  last,
+  setStep,
+  maxStep,
+  busy,
+  disabled,
+  finalLabel,
+  hint,
+}) {
   return (
     <div className="wizard-navigation">
+      {hint && <p className="wizard-navigation-hint">{hint}</p>}
       {step > 0 && (
-        <button type="button" onClick={() => setStep(step - 1)}>
+        <button type="button" disabled={busy} onClick={() => setStep(step - 1)}>
           Anterior
         </button>
       )}
-      <button className="primary-demo" disabled={busy || disabled}>
+      {maxStep === last && step < last && (
+        <button type="submit" data-next-step={last} disabled={busy || disabled}>
+          Volver a confirmación
+        </button>
+      )}
+      <button
+        type="submit"
+        className="primary-demo"
+        disabled={busy || disabled}
+      >
         {busy ? "Procesando..." : step === last ? finalLabel : "Siguiente"}
       </button>
     </div>
@@ -1872,6 +2181,10 @@ function PersonsEditor({ persons, setPersons, mode }) {
       </legend>
       {persons.map((person, index) => (
         <div className="person-row" key={`person-${index}`}>
+          <div className="person-row-heading">
+            <strong>Persona {index + 1}</strong>
+            <span>{person.alias || "Datos por completar"}</span>
+          </div>
           <label>
             Nombre o identificación
             <input
@@ -1923,37 +2236,10 @@ function PersonsEditor({ persons, setPersons, mode }) {
                 person={person}
                 update={(field, value) => updatePerson(index, field, value)}
               />
-              <label>
-                Teléfono
-                <input
-                  value={person.phone}
-                  onChange={(event) =>
-                    updatePerson(index, "phone", event.target.value)
-                  }
-                />
-              </label>
-              <label>
-                Correo
-                <input
-                  type="email"
-                  value={person.email}
-                  onChange={(event) =>
-                    updatePerson(index, "email", event.target.value)
-                  }
-                />
-              </label>
-              <label>
-                Canal preferido
-                <select
-                  value={person.preferredChannel}
-                  onChange={(event) =>
-                    updatePerson(index, "preferredChannel", event.target.value)
-                  }
-                >
-                  <option>Correo</option>
-                  <option>Teléfono</option>
-                </select>
-              </label>
+              <VictimsContactFields
+                person={person}
+                update={(field, value) => updatePerson(index, field, value)}
+              />
             </>
           ) : (
             <label>
@@ -1987,7 +2273,12 @@ function PersonsEditor({ persons, setPersons, mode }) {
   );
 }
 
-function VictimsDocumentsEditor({ documents, setDocuments, catalog }) {
+function VictimsDocumentsEditor({
+  documents,
+  setDocuments,
+  catalog,
+  onProcessing,
+}) {
   useEffect(() => {
     const index = documents.findIndex((document) =>
       ["F163", "FORMATO_SOLICITUD"].includes(document.type),
@@ -2008,6 +2299,7 @@ function VictimsDocumentsEditor({ documents, setDocuments, catalog }) {
       documents={documents}
       setDocuments={setDocuments}
       catalog={catalog}
+      onProcessing={onProcessing}
       allowFiles
       lockRequestFormat
     />
@@ -2018,11 +2310,18 @@ function DocumentsEditor({
   documents,
   setDocuments,
   catalog,
+  onProcessing,
   allowFiles = true,
   lockRequestFormat = false,
 }) {
   const filePolicy = useFilePolicy();
-  const [fileError, setFileError] = useState("");
+  const [readingRows, setReadingRows] = useState({});
+  const readSequence = useRef({});
+  const activeReads = useRef(0);
+  const [fileError, setFileError] = useState(null);
+  const [modes, setModes] = useState({});
+  const [linkInputs, setLinkInputs] = useState({});
+  const errorId = useId();
   const updateDocument = (index, field, value) =>
     setDocuments((current) =>
       current.map((document, position) =>
@@ -2044,130 +2343,237 @@ function DocumentsEditor({
   return (
     <fieldset className="documents-editor">
       <legend>Documentos y formatos aplicables</legend>
-      {fileError && <p role="alert">{fileError}</p>}
-      {documents.map((document, index) => (
-        <div className="document-row" key={`document-${index}`}>
-          <label>
-            {lockRequestFormat && index === 0
-              ? "Formato de solicitud F163 (obligatorio)"
-              : "Tipo"}
-            <select
-              aria-label={`Tipo documental ${index + 1}`}
-              disabled={lockRequestFormat && index === 0}
-              value={document.type}
-              onChange={(event) =>
-                updateDocument(index, "type", event.target.value)
-              }
-            >
-              {catalog.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Referencia
-            <input
-              aria-label={`Referencia documental ${index + 1}`}
-              value={document.reference}
-              onChange={(event) =>
-                updateDocument(index, "reference", event.target.value)
-              }
-            />
-          </label>
-          {allowFiles && (
-            <>
-              <label>
-                Cargar archivo
-                <input
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  aria-label={`Cargar archivo documental ${index + 1}`}
-                  onChange={async (event) => {
-                    const selected = event.target.files?.[0];
-                    if (!selected) return;
-                    setFileError("");
-                    if (
-                      selected.size > filePolicy.maxFileBytes ||
-                      !/\.pdf$/i.test(selected.name)
-                    ) {
-                      setFileError(
-                        `Seleccione un PDF de hasta ${megabytes(filePolicy.maxFileBytes)}.`,
-                      );
-                      return;
+      <p className="field-group-help">
+        Puede aportar un PDF, un enlace de SharePoint o una referencia. Cambiar
+        la opción no borra el soporte actual; se reemplaza al registrar otro.
+      </p>
+      {documents.map((document, index) => {
+        const mode =
+          modes[index] ||
+          (document.file ||
+          document.selectedFileName ||
+          document.attachment?.kind === "PDF"
+            ? "PDF"
+            : /^https:\/\//i.test(document.reference || "")
+              ? "LINK"
+              : "REFERENCE");
+        const currentName =
+          document.selectedFileName ||
+          document.file?.name ||
+          document.attachment?.name ||
+          document.reference;
+        const error = fileError?.index === index ? fileError.message : "";
+        return (
+          <div
+            className="document-row"
+            data-document-index={index}
+            key={`document-${index}`}
+          >
+            <label>
+              {lockRequestFormat && index === 0
+                ? "Formato de solicitud F163 (obligatorio)"
+                : "Tipo"}
+              <select
+                aria-label={`Tipo documental ${index + 1}`}
+                disabled={lockRequestFormat && index === 0}
+                value={document.type}
+                onChange={(event) =>
+                  updateDocument(index, "type", event.target.value)
+                }
+              >
+                {catalog.map((entry) => (
+                  <option key={entry.id} value={entry.id}>
+                    {entry.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="document-current">
+              <strong>Soporte actual:</strong>{" "}
+              {currentName || "Sin soporte registrado"}
+              {document.file || document.attachment
+                ? " · archivo conservado"
+                : ""}
+            </p>
+            {allowFiles && (
+              <div
+                className="document-modes"
+                role="group"
+                aria-label={`Cómo aportar documento ${index + 1}`}
+              >
+                {[
+                  ["PDF", "Archivo PDF"],
+                  ["LINK", "Enlace de SharePoint"],
+                  ["REFERENCE", "Referencia"],
+                ].map(([value, label]) => (
+                  <button
+                    type="button"
+                    key={value}
+                    aria-pressed={mode === value}
+                    onClick={() =>
+                      setModes((current) => ({ ...current, [index]: value }))
                     }
-                    try {
-                      const contentBase64 = await new Promise(
-                        (resolve, reject) => {
-                          const reader = new FileReader();
-                          reader.onload = () =>
-                            resolve(String(reader.result).split(",")[1]);
-                          reader.onerror = () =>
-                            reject(new Error("No fue posible leer el archivo"));
-                          reader.readAsDataURL(selected);
-                        },
-                      );
-                      setDocuments((current) =>
-                        current.map((entry, position) =>
-                          position === index
-                            ? {
-                                ...entry,
-                                reference: selected.name,
-                                selectedFileName: selected.name,
-                                attachment: undefined,
-                                file: {
-                                  name: selected.name,
-                                  mimeType: selected.type || "application/pdf",
-                                  contentBase64,
-                                },
-                              }
-                            : entry,
-                        ),
-                      );
-                    } catch (error) {
-                      setFileError(error.message);
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <label hidden={allowFiles && mode !== "REFERENCE"}>
+              Referencia
+              <input
+                aria-label={`Referencia documental ${index + 1}`}
+                value={document.reference || ""}
+                onChange={(event) =>
+                  updateDocument(index, "reference", event.target.value)
+                }
+              />
+            </label>
+            {allowFiles && (
+              <>
+                <label hidden={mode !== "PDF"}>
+                  Cargar archivo · PDF de hasta{" "}
+                  {megabytes(filePolicy.maxFileBytes)}
+                  <input
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    aria-label={`Cargar archivo documental ${index + 1}`}
+                    aria-invalid={Boolean(error)}
+                    aria-describedby={error ? `${errorId}-${index}` : undefined}
+                    onChange={async (event) => {
+                      const input = event.target;
+                      const selected = input.files?.[0];
+                      if (!selected) return;
+                      setFileError(null);
+                      if (
+                        selected.size > filePolicy.maxFileBytes ||
+                        !/\.pdf$/i.test(selected.name)
+                      ) {
+                        setFileError({
+                          index,
+                          message: `Seleccione un PDF de hasta ${megabytes(filePolicy.maxFileBytes)}.${currentName ? " Se mantiene el soporte anterior." : ""}`,
+                        });
+                        input.value = "";
+                        return;
+                      }
+                      const sequence = (readSequence.current[index] || 0) + 1;
+                      readSequence.current[index] = sequence;
+                      activeReads.current += 1;
+                      setReadingRows((current) => ({
+                        ...current,
+                        [index]: true,
+                      }));
+                      onProcessing?.(true);
+                      try {
+                        const contentBase64 = await new Promise(
+                          (resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onload = () =>
+                              resolve(String(reader.result).split(",")[1]);
+                            reader.onerror = () =>
+                              reject(
+                                new Error("No fue posible leer el archivo"),
+                              );
+                            reader.readAsDataURL(selected);
+                          },
+                        );
+                        if (readSequence.current[index] !== sequence) return;
+                        setDocuments((current) =>
+                          current.map((entry, position) =>
+                            position === index
+                              ? {
+                                  ...entry,
+                                  reference: selected.name,
+                                  selectedFileName: selected.name,
+                                  attachment: undefined,
+                                  file: {
+                                    name: selected.name,
+                                    mimeType:
+                                      selected.type || "application/pdf",
+                                    contentBase64,
+                                  },
+                                }
+                              : entry,
+                          ),
+                        );
+                        setModes((current) => ({ ...current, [index]: "PDF" }));
+                      } catch (failure) {
+                        if (readSequence.current[index] === sequence)
+                          setFileError({ index, message: failure.message });
+                      } finally {
+                        activeReads.current -= 1;
+                        if (readSequence.current[index] === sequence)
+                          setReadingRows((current) => ({
+                            ...current,
+                            [index]: false,
+                          }));
+                        onProcessing?.(activeReads.current > 0);
+                      }
+                    }}
+                  />
+                </label>
+                {readingRows[index] && (
+                  <p role="status" className="selected-file">
+                    Leyendo el PDF; espere antes de continuar…
+                  </p>
+                )}
+                {document.selectedFileName && (
+                  <p role="status" className="selected-file">
+                    Archivo seleccionado: {document.selectedFileName}
+                  </p>
+                )}
+                <label hidden={mode !== "LINK"}>
+                  URL de SharePoint
+                  <input
+                    type="url"
+                    disabled={mode !== "LINK"}
+                    aria-label={`URL de SharePoint documental ${index + 1}`}
+                    placeholder="https://entidad.sharepoint.com/..."
+                    value={
+                      linkInputs[index] ??
+                      (/^https:\/\//i.test(document.reference || "")
+                        ? document.reference
+                        : "")
                     }
-                  }}
-                />
-              </label>
-              {document.selectedFileName && (
-                <p role="status">
-                  Archivo seleccionado: {document.selectedFileName}
-                </p>
-              )}
-              <label>
-                URL de SharePoint
-                <input
-                  type="url"
-                  aria-label={`URL de SharePoint documental ${index + 1}`}
-                  placeholder="https://entidad.sharepoint.com/..."
-                  value={
-                    document.reference.startsWith("https://")
-                      ? document.reference
-                      : ""
-                  }
-                  onChange={(event) =>
-                    updateDocument(index, "reference", event.target.value)
-                  }
-                />
-              </label>
-            </>
-          )}
-          {documents.length > 1 && !(lockRequestFormat && index === 0) && (
-            <button
-              type="button"
-              onClick={() =>
-                setDocuments((current) =>
-                  current.filter((_, position) => position !== index),
-                )
-              }
-            >
-              Quitar documento
-            </button>
-          )}
-        </div>
-      ))}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setLinkInputs((current) => ({
+                        ...current,
+                        [index]: value,
+                      }));
+                      updateDocument(index, "reference", value);
+                    }}
+                  />
+                </label>
+              </>
+            )}
+            {error && (
+              <p
+                className="document-error"
+                role="alert"
+                id={`${errorId}-${index}`}
+              >
+                {error}
+              </p>
+            )}
+            {documents.length > 1 && !(lockRequestFormat && index === 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDocuments((current) =>
+                    current.filter((_, position) => position !== index),
+                  );
+                  setModes({});
+                  setLinkInputs({});
+                  setFileError(null);
+                }}
+              >
+                Quitar documento
+              </button>
+            )}
+          </div>
+        );
+      })}
       <button
         type="button"
         onClick={() =>
@@ -2212,7 +2618,18 @@ function ServiceSelector({ title, hint, catalog, selected, toggle }) {
           />
         </label>
       )}
-      <small>{selected.length} servicio(s) seleccionado(s)</small>
+      <p className="selected-services-label">
+        {selected.length} servicio(s) seleccionado(s)
+      </p>
+      {selected.length > 0 && (
+        <ul className="selected-services">
+          {selected.map((id) => (
+            <li key={id}>
+              {catalog.find((entry) => entry.id === id)?.label || id}
+            </li>
+          ))}
+        </ul>
+      )}
       <div>
         {filtered.map((item) => (
           <label key={item.id}>
@@ -2232,6 +2649,20 @@ function ServiceSelector({ title, hint, catalog, selected, toggle }) {
   );
 }
 
+function ReceiptItems({ receipt }) {
+  return (
+    <ul className="receipt-items">
+      {(receipt.items || []).map((item) => (
+        <li key={item.id}>
+          <strong>{item.serviceLabel || item.service}</strong> ·{" "}
+          {STATUS_LABELS[item.status] || item.status}
+          {item.assigneeName ? ` · ${item.assigneeName}` : ""}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function ReviewSummary({
   form,
   profile,
@@ -2239,39 +2670,206 @@ function ReviewSummary({
   documents,
   serviceCount,
   area,
+  services,
+  catalogs,
+  serviceRegions = {},
+  onEdit,
   children,
 }) {
+  const isInvestigation = area === "INVESTIGACION";
+  const catalog = isInvestigation
+    ? catalogs.investigationServices
+    : catalogs.victimServices;
+  const documentTypes = isInvestigation
+    ? catalogs.investigationDocumentTypes
+    : catalogs.victimDocumentTypes;
+  const region = (value) =>
+    catalogs.regions.find((entry) => entry.id === value)?.label || value;
   return (
     <section className="review-summary">
-      <h3>
-        Resumen antes de {area === "INVESTIGACION" ? "radicar" : "enviar"}
-      </h3>
+      <h3>Resumen antes de {isInvestigation ? "radicar" : "enviar"}</h3>
+      <p>
+        {isInvestigation
+          ? "Al radicar, se intentará el reparto de cada servicio por separado."
+          : "La solicitud se enviará al PAG para aprobación previa. Aún no se asignará un perito."}
+      </p>
       <dl>
         <div>
           <dt>Solicitante</dt>
           <dd>{profile?.fullName}</dd>
         </div>
         <div>
+          <dt>
+            {isInvestigation
+              ? form.identifierType === "SPOA"
+                ? "SPOA"
+                : "Identificador"
+              : "Radicado"}
+          </dt>
+          <dd>{isInvestigation ? form.spoa : form.externalId}</dd>
+        </div>
+        <div>
           <dt>Proceso</dt>
-          <dd>{form.processReference}</dd>
+          <dd>{form.processReference || "Sin registrar"}</dd>
         </div>
         <div>
-          <dt>Personas</dt>
-          <dd>{persons.length}</dd>
+          <dt>{isInvestigation ? "Etapa procesal" : "Ley o programa"}</dt>
+          <dd>
+            {
+              (isInvestigation
+                ? catalogs.proceduralStages
+                : catalogs.laws
+              ).find(
+                (entry) =>
+                  entry.id ===
+                  (isInvestigation ? form.proceduralStage : form.law),
+              )?.label
+            }
+          </dd>
         </div>
         <div>
-          <dt>Servicios</dt>
-          <dd>{serviceCount}</dd>
-        </div>
-        <div>
-          <dt>Documentos</dt>
-          <dd>{documents.length}</dd>
+          <dt>Audiencia programada</dt>
+          <dd>
+            {form.hearingApplies
+              ? form.hearingDate || "Fecha sin registrar"
+              : "No"}
+          </dd>
         </div>
         <div>
           <dt>Cobertura</dt>
-          <dd>{form.region}</dd>
+          <dd>{region(form.region)}</dd>
         </div>
       </dl>
+      <div className="review-edit-actions">
+        <button type="button" onClick={() => onEdit(1)}>
+          Revisar proceso
+        </button>
+        <button type="button" onClick={() => onEdit(2)}>
+          {isInvestigation ? "Revisar necesidad" : "Revisar personas"}
+        </button>
+        {isInvestigation && (
+          <button type="button" onClick={() => onEdit(0)}>
+            Revisar personas
+          </button>
+        )}
+      </div>
+      <details className="review-context">
+        <summary>
+          Hechos
+          {isInvestigation
+            ? ", hipótesis y labores"
+            : " y datos complementarios del F163"}
+        </summary>
+        <dl>
+          <div>
+            <dt>Hechos</dt>
+            <dd>{form.facts || "Sin registrar"}</dd>
+          </div>
+          {isInvestigation && (
+            <>
+              <div>
+                <dt>Hipótesis</dt>
+                <dd>{form.hypothesis || "Sin registrar"}</dd>
+              </div>
+              <div>
+                <dt>Labores requeridas</dt>
+                <dd>{form.requiredWork || "Sin registrar"}</dd>
+              </div>
+              <div>
+                <dt>Enfoque diferencial</dt>
+                <dd>
+                  {form.differentialApplies
+                    ? form.differentialDetail || "Detalle sin registrar"
+                    : "No aplica"}
+                </dd>
+              </div>
+              <div>
+                <dt>Prioridad</dt>
+                <dd>
+                  {catalogs.priorityTypes.find(
+                    (entry) => entry.id === form.priorityType,
+                  )?.label || form.priorityType}
+                  {form.priorityType !== "ORDINARIA"
+                    ? ` · ${form.priorityReason} · ${form.prioritySupport}`
+                    : ""}
+                </dd>
+              </div>
+            </>
+          )}
+        </dl>
+        {!isInvestigation && (
+          <VictimsFormatSummary
+            data={{
+              caseData: victimsCaseForm(form),
+              persons: persons.map((person) => ({
+                ...person,
+                contact: {
+                  address: person.address,
+                  municipality: person.municipality,
+                  department: person.department,
+                },
+              })),
+            }}
+          />
+        )}
+      </details>
+      <div className="review-block">
+        <h4>Personas · {persons.length}</h4>
+        <ul>
+          {persons.map((person, index) => (
+            <li key={index}>
+              <strong>
+                {person.alias || `Persona ${index + 1} sin identificación`}
+              </strong>
+              {person.relationship ? ` · ${person.relationship}` : ""}
+              {person.familyGroup ? ` · ${person.familyGroup}` : ""}
+              {person.phone ? ` · ${person.phone}` : ""}
+              {person.email ? ` · ${person.email}` : ""}
+              {person.notes ? ` · ${person.notes}` : ""}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="review-block">
+        <div className="review-section-heading">
+          <h4>Servicios · {serviceCount}</h4>
+          <button type="button" onClick={() => onEdit(3)}>
+            Revisar servicios y soportes
+          </button>
+        </div>
+        <ul>
+          {services.map((id) => (
+            <li key={id}>
+              <strong>
+                {catalog.find((entry) => entry.id === id)?.label || id}
+              </strong>{" "}
+              · {region(serviceRegions[id] || form.region)}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="review-block">
+        <h4>Documentos · {documents.length}</h4>
+        <ul>
+          {documents.map((document, index) => (
+            <li key={index}>
+              <strong>
+                {documentTypes.find((entry) => entry.id === document.type)
+                  ?.label || document.type}
+              </strong>{" "}
+              ·{" "}
+              {document.selectedFileName ||
+                document.file?.name ||
+                document.attachment?.name ||
+                document.reference ||
+                "Sin soporte registrado"}
+              {document.file || document.attachment
+                ? " · Archivo conservado"
+                : ""}
+            </li>
+          ))}
+        </ul>
+      </div>
       {children}
     </section>
   );
@@ -2279,6 +2877,7 @@ function ReviewSummary({
 
 function RequestCard({
   request,
+  visibleItemIds,
   profile,
   token,
   busy,
@@ -2290,7 +2889,7 @@ function RequestCard({
     request.area !== "VICTIMAS" ||
     canViewCurrentVictimsInformation(profile, request.area);
   return (
-    <article className="request-card">
+    <article className="request-card" hidden={visibleItemIds.size === 0}>
       <header>
         <div>
           <small>
@@ -2299,9 +2898,6 @@ function RequestCard({
               : "Solicitud pericial"}
           </small>
           <h3>{request.displayNumber || request.id}</h3>
-          {request.displayNumber && (
-            <small>Referencia interna: {request.id}</small>
-          )}
         </div>
         <span className="external-id">
           {showCurrentRequestInformation
@@ -2320,8 +2916,8 @@ function RequestCard({
         {` · ${request.aggregateCounts.closedItems}/${request.aggregateCounts.totalItems} ítems cerrados`}
       </p>
       {showCurrentRequestInformation && request.persons?.length > 0 && (
-        <div className="related-persons">
-          <strong>{request.persons.length} persona(s) vinculada(s)</strong>
+        <details className="related-persons">
+          <summary>{request.persons.length} persona(s) vinculada(s)</summary>
           {request.persons.map((person) => (
             <span key={person.alias}>
               {person.alias} ·{" "}
@@ -2339,11 +2935,12 @@ function RequestCard({
                 : ""}
             </span>
           ))}
-        </div>
+        </details>
       )}
       {request.items.map((item) => (
         <ItemCard
           key={item.id}
+          hidden={!visibleItemIds.has(item.id)}
           item={item}
           request={request}
           area={request.area}
@@ -2361,6 +2958,7 @@ function RequestCard({
 
 function ItemCard({
   item,
+  hidden,
   request,
   area,
   profile,
@@ -2384,7 +2982,7 @@ function ItemCard({
     (candidate) => candidate.id === item.id,
   );
   return (
-    <section className="item-card">
+    <section className="item-card" hidden={hidden}>
       <div className="item-top">
         <div>
           <strong>{item.serviceLabel || item.service}</strong>
@@ -2397,9 +2995,7 @@ function ItemCard({
           {STATUS_LABELS[item.status] || item.status}
         </span>
       </div>
-      <ProcessStepper area={area} status={item.status} />
-      <ActivityHistory item={item} />
-      <ProductFiles item={item} token={token} area={area} />
+
       {isVictimsExecutor && applicableData && (
         <div className="item-applicable-context">
           <strong>Datos aprobados aplicables a este encargo</strong>
@@ -2458,16 +3054,7 @@ function ItemCard({
           <small>Responsable</small>
           <strong>{item.assigneeName || "Pendiente de reparto"}</strong>
         </span>
-        <span>
-          <small>Estado del trámite</small>
-          <strong>{STATUS_LABELS[item.status] || item.status}</strong>
-        </span>
-        <span>
-          <small>Carga al repartir</small>
-          <strong>
-            {selectedCandidate ? selectedCandidate.metrics.load : "No aplica"}
-          </strong>
-        </span>
+
         {item.tracking?.configured && (
           <>
             <span>
@@ -2484,14 +3071,6 @@ function ItemCard({
             </span>
           </>
         )}
-        <span>
-          <small>Actuaciones</small>
-          <strong>{item.activities?.length || 0}</strong>
-        </span>
-        <span>
-          <small>Producto</small>
-          <strong>{item.reportReference || "Sin entrega"}</strong>
-        </span>
       </div>
       <div className="demo-actions">
         {area === "VICTIMAS" &&
@@ -2611,6 +3190,19 @@ function ItemCard({
         </p>
       )}
 
+      <ProductFiles item={item} token={token} area={area} />
+      <details className="item-history">
+        <summary>
+          Recorrido y actuaciones · {item.activities?.length || 0}
+        </summary>
+        <ProcessStepper area={area} status={item.status} />
+        <ActivityHistory item={item} />
+        <p>
+          Carga al repartir:{" "}
+          {selectedCandidate ? selectedCandidate.metrics.load : "No aplica"} ·
+          Producto: {item.reportReference || "Sin entrega"}
+        </p>
+      </details>
       {item.assignment && (
         <AssignmentExplanation assignment={item.assignment} />
       )}
@@ -2739,7 +3331,27 @@ function VictimsCorrectionAction({
   const original = item.submittedRequestData;
   const [open, setOpen] = useState(false);
   const correctionSubmission = useRef(newSubmissionId());
-  const [step, setStep] = useState(0);
+  const [step, setRawStep] = useState(0);
+  const [maxStep, setMaxStep] = useState(0);
+  const [failure, setFailure] = useState(null);
+  const [reading, setReading] = useState(false);
+  const dialogRef = useRef(null);
+  const openerRef = useRef(null);
+  const setStep = (next) => {
+    setRawStep(next);
+    setMaxStep((current) => Math.max(current, next));
+    setFailure(null);
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const previous = document.body.style.overflow;
+    const opener = openerRef.current;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+      opener?.focus({ preventScroll: true });
+    };
+  }, [open]);
   const [correctionSummary, setCorrectionSummary] = useState("");
   const [form, setForm] = useState(() => correctionFormFrom(original));
   const [persons, setPersons] = useState(() =>
@@ -2750,29 +3362,20 @@ function VictimsCorrectionAction({
   );
   if (!original) return null;
 
-  const update = (key) => (event) =>
-    setForm((current) => ({
-      ...current,
-      [key]:
-        event.target.type === "checkbox"
-          ? event.target.checked
-          : event.target.value,
-    }));
+  const update = (key) => (event) => {
+    const value =
+      event.target.type === "checkbox"
+        ? event.target.checked
+        : event.target.value;
+    setForm((current) => ({ ...current, [key]: value }));
+  };
   const payload = correctionPayload(form, persons, documents);
   const changes = correctionChangesForPresentation(original, payload, catalogs);
   const lastObservation = item.pagObservations?.at(-1);
   const steps = ["Solicitud", "Personas y soportes", "Confirmación"];
 
   function attemptClose() {
-    if (
-      (changes.length || correctionSummary.trim()) &&
-      !window.confirm(
-        "Hay cambios sin guardar. ¿Desea cerrar el asistente y perderlos?",
-      )
-    ) {
-      return;
-    }
-    setOpen(false);
+    if (!busy && !reading) setOpen(false);
   }
 
   function submit() {
@@ -2785,18 +3388,21 @@ function VictimsCorrectionAction({
           correctionSummary,
         }),
       "Solicitud corregida y reenviada al PAG",
+      () => setOpen(false),
+      (requestError) => setFailure({ message: requestError.message }),
     );
   }
 
   return (
     <div className="correction-launcher">
-      <button type="button" onClick={() => setOpen(true)}>
+      <button type="button" ref={openerRef} onClick={() => setOpen(true)}>
         Abrir asistente de corrección
       </button>
       {open && (
         <div className="correction-overlay" onMouseDown={attemptClose}>
           <section
             className="correction-dialog"
+            ref={dialogRef}
             onChangeCapture={() => {
               correctionSubmission.current = newSubmissionId();
             }}
@@ -2805,7 +3411,26 @@ function VictimsCorrectionAction({
             aria-labelledby={`correction-title-${item.id}`}
             onMouseDown={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
-              if (event.key === "Escape") attemptClose();
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                attemptClose();
+              }
+              if (event.key === "Tab") {
+                const controls = Array.from(
+                  dialogRef.current.querySelectorAll(
+                    "button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),summary",
+                  ),
+                ).filter((element) => element.getClientRects().length);
+                const first = controls[0],
+                  last = controls[controls.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                  event.preventDefault();
+                  last?.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                  event.preventDefault();
+                  first?.focus();
+                }
+              }
             }}
           >
             <header>
@@ -2817,7 +3442,11 @@ function VictimsCorrectionAction({
                   Corregir solicitud de Víctimas
                 </h2>
               </div>
-              <button type="button" onClick={attemptClose}>
+              <button
+                type="button"
+                disabled={busy || reading}
+                onClick={attemptClose}
+              >
                 Cerrar
               </button>
             </header>
@@ -2837,87 +3466,58 @@ function VictimsCorrectionAction({
               )}
             </div>
 
-            <WizardProgress steps={steps} current={step} />
-
-            {step === 0 && (
-              <div className="wizard-fields full-width">
-                <label>
-                  Identificador externo
-                  <input
-                    aria-label="Identificador externo corregido"
-                    value={form.externalId}
-                    onChange={update("externalId")}
-                  />
-                </label>
-                <label>
-                  Ley o programa
-                  <select
-                    aria-label="Ley o programa corregido"
-                    value={form.law}
-                    onChange={update("law")}
-                  >
-                    {catalogs.laws.map((entry) => (
-                      <option key={entry.id} value={entry.id}>
-                        {entry.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  Referencia del proceso judicial
-                  <input
-                    aria-label="Proceso corregido"
-                    value={form.processReference}
-                    onChange={update("processReference")}
-                  />
-                </label>
-                <label className="check-field">
-                  <input
-                    type="checkbox"
-                    checked={form.hearingApplies}
-                    onChange={update("hearingApplies")}
-                  />
-                  Tiene audiencia programada
-                </label>
-                {form.hearingApplies && (
+            <p className="correction-retention">
+              Cerrar conserva los cambios en esta pantalla; se pierden al
+              recargar. Confirme el reenvío para registrarlos ante el PAG.
+            </p>
+            <WizardProgress
+              steps={steps}
+              current={step}
+              setStep={setStep}
+              busy={busy || reading}
+            />
+            <WizardStepHeading
+              steps={steps}
+              current={step}
+              initialFocus
+              instructions={[
+                "Revise la observación del PAG y ajuste los datos de la solicitud devuelta.",
+                "Compruebe personas y soportes. Los documentos anteriores se conservan hasta que registre su reemplazo.",
+                "Compare los valores anteriores y nuevos; explique la corrección antes de reenviar solo este ítem al PAG.",
+              ]}
+            />
+            <WizardFailure error={failure} />
+            <IntakeForm
+              step={step}
+              busy={busy || reading}
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (step < steps.length - 1)
+                  setStep(
+                    Number(event.nativeEvent.submitter?.dataset.nextStep) ||
+                      step + 1,
+                  );
+                else submit();
+              }}
+            >
+              {step === 0 && (
+                <div className="wizard-fields full-width">
                   <label>
-                    Fecha de audiencia
+                    Identificador externo
                     <input
-                      aria-label="Fecha de audiencia corregida"
-                      type="date"
-                      value={form.hearingDate}
-                      onChange={update("hearingDate")}
+                      aria-label="Identificador externo corregido"
+                      value={form.externalId}
+                      onChange={update("externalId")}
                     />
                   </label>
-                )}
-                <label>
-                  Hechos
-                  <textarea
-                    aria-label="Hechos corregidos"
-                    value={form.facts}
-                    onChange={update("facts")}
-                  />
-                </label>
-                <VictimsCaseFields form={form} update={update} />
-              </div>
-            )}
-
-            {step === 1 && (
-              <div className="correction-editors">
-                <PersonsEditor
-                  persons={persons}
-                  setPersons={setPersons}
-                  mode="victims"
-                />
-                <div className="wizard-fields">
                   <label>
-                    Servicio del ítem devuelto
+                    Ley o programa
                     <select
-                      aria-label="Servicio corregido"
-                      value={form.service}
-                      onChange={update("service")}
+                      aria-label="Ley o programa corregido"
+                      value={form.law}
+                      onChange={update("law")}
                     >
-                      {catalogs.victimServices.map((entry) => (
+                      {catalogs.laws.map((entry) => (
                         <option key={entry.id} value={entry.id}>
                           {entry.label}
                         </option>
@@ -2925,113 +3525,167 @@ function VictimsCorrectionAction({
                     </select>
                   </label>
                   <label>
-                    Cobertura
-                    <select
-                      aria-label="Cobertura corregida"
-                      value={form.region}
-                      onChange={update("region")}
-                    >
-                      {catalogs.regions.map((entry) => (
-                        <option key={entry.id} value={entry.id}>
-                          {entry.label}
-                        </option>
-                      ))}
-                    </select>
+                    Referencia del proceso judicial
+                    <input
+                      aria-label="Proceso corregido"
+                      value={form.processReference}
+                      onChange={update("processReference")}
+                    />
                   </label>
+                  <label className="check-field">
+                    <input
+                      type="checkbox"
+                      checked={form.hearingApplies}
+                      onChange={update("hearingApplies")}
+                    />
+                    Tiene audiencia programada
+                  </label>
+                  {form.hearingApplies && (
+                    <label>
+                      Fecha de audiencia
+                      <input
+                        aria-label="Fecha de audiencia corregida"
+                        type="date"
+                        value={form.hearingDate}
+                        onChange={update("hearingDate")}
+                      />
+                    </label>
+                  )}
+                  <label>
+                    Hechos
+                    <textarea
+                      aria-label="Hechos corregidos"
+                      value={form.facts}
+                      onChange={update("facts")}
+                    />
+                  </label>
+                  <VictimsCaseFields form={form} update={update} />
                 </div>
-                <VictimsDocumentsEditor
-                  documents={documents}
-                  setDocuments={setDocuments}
-                  catalog={catalogs.victimDocumentTypes}
-                />
-              </div>
-            )}
+              )}
 
-            {step === 2 && (
-              <section className="correction-review">
-                <h3>Resumen de cambios antes de reenviar</h3>
-                <dl>
-                  <div>
-                    <dt>Ítem afectado</dt>
-                    <dd>{item.id}</dd>
-                  </div>
-                  <div>
-                    <dt>Versión devuelta</dt>
-                    <dd>{item.submissionVersion}</dd>
-                  </div>
-                  <div>
-                    <dt>Versión que será creada</dt>
-                    <dd>{item.nextSubmissionVersion}</dd>
-                  </div>
-                  <div>
-                    <dt>Solicitud</dt>
-                    <dd>{request.id}</dd>
-                  </div>
-                </dl>
-                {changes.length ? (
-                  <div className="correction-differences">
-                    {changes.map((change) => (
-                      <article key={change.field}>
-                        <strong>{change.label}</strong>
-                        <div>
-                          <span>
-                            <small>Valor anterior</small>
-                            {displayCorrectionValue(change.previous)}
-                          </span>
-                          <span>
-                            <small>Valor nuevo</small>
-                            {displayCorrectionValue(change.next)}
-                          </span>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="no-correction-changes">
-                    No hay cambios reales para reenviar.
-                  </p>
-                )}
-                <label>
-                  Descripción obligatoria de la corrección
-                  <textarea
-                    aria-label="Descripción obligatoria de la corrección"
-                    value={correctionSummary}
-                    onChange={(event) =>
-                      setCorrectionSummary(event.target.value)
-                    }
-                    placeholder="Explique qué se corrigió"
+              {step === 1 && (
+                <div className="correction-editors">
+                  <PersonsEditor
+                    persons={persons}
+                    setPersons={setPersons}
+                    mode="victims"
                   />
-                </label>
-              </section>
-            )}
+                  <div className="wizard-fields">
+                    <label>
+                      Servicio del ítem devuelto
+                      <select
+                        aria-label="Servicio corregido"
+                        value={form.service}
+                        onChange={update("service")}
+                      >
+                        {catalogs.victimServices.map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {entry.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Cobertura
+                      <select
+                        aria-label="Cobertura corregida"
+                        value={form.region}
+                        onChange={update("region")}
+                      >
+                        {catalogs.regions.map((entry) => (
+                          <option key={entry.id} value={entry.id}>
+                            {entry.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  <VictimsDocumentsEditor
+                    documents={documents}
+                    setDocuments={setDocuments}
+                    onProcessing={setReading}
+                    catalog={catalogs.victimDocumentTypes}
+                  />
+                </div>
+              )}
 
-            <div className="wizard-navigation correction-navigation">
-              {step > 0 && (
-                <button type="button" onClick={() => setStep(step - 1)}>
-                  Anterior
-                </button>
+              {step === 2 && (
+                <section className="correction-review">
+                  <h3>Resumen de cambios antes de reenviar</h3>
+                  <dl>
+                    <div>
+                      <dt>Ítem afectado</dt>
+                      <dd>{item.id}</dd>
+                    </div>
+                    <div>
+                      <dt>Versión devuelta</dt>
+                      <dd>{item.submissionVersion}</dd>
+                    </div>
+                    <div>
+                      <dt>Versión que será creada</dt>
+                      <dd>{item.nextSubmissionVersion}</dd>
+                    </div>
+                    <div>
+                      <dt>Solicitud</dt>
+                      <dd>{request.id}</dd>
+                    </div>
+                  </dl>
+                  {changes.length ? (
+                    <div className="correction-differences">
+                      {changes.map((change) => (
+                        <article key={change.field}>
+                          <strong>{change.label}</strong>
+                          <div>
+                            <span>
+                              <small>Valor anterior</small>
+                              {displayCorrectionValue(change.previous)}
+                            </span>
+                            <span>
+                              <small>Valor nuevo</small>
+                              {displayCorrectionValue(change.next)}
+                            </span>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="no-correction-changes">
+                      No hay cambios reales para reenviar.
+                    </p>
+                  )}
+                  <label>
+                    Descripción obligatoria de la corrección
+                    <textarea
+                      aria-label="Descripción obligatoria de la corrección"
+                      value={correctionSummary}
+                      onChange={(event) =>
+                        setCorrectionSummary(event.target.value)
+                      }
+                      placeholder="Explique qué se corrigió"
+                    />
+                  </label>
+                </section>
               )}
-              {step < steps.length - 1 ? (
-                <button
-                  className="primary-demo"
-                  type="button"
-                  onClick={() => setStep(step + 1)}
-                >
-                  Siguiente
-                </button>
-              ) : (
-                <button
-                  className="primary-demo"
-                  type="button"
-                  disabled={
-                    busy || !changes.length || !correctionSummary.trim()
-                  }
-                  onClick={submit}
-                >
-                  Reenviar corrección al PAG
-                </button>
-              )}
-            </div>
+
+              <WizardNavigation
+                step={step}
+                last={steps.length - 1}
+                maxStep={maxStep}
+                setStep={setStep}
+                busy={busy || reading}
+                disabled={
+                  step === 2 && (!changes.length || !correctionSummary.trim())
+                }
+                hint={
+                  step === 2 && !changes.length
+                    ? "No hay cambios para reenviar. Revise la observación del PAG."
+                    : step === 2 && !correctionSummary.trim()
+                      ? "Describa la corrección para habilitar el reenvío."
+                      : undefined
+                }
+                finalLabel="Reenviar corrección al PAG"
+              />
+            </IntakeForm>
           </section>
         </div>
       )}
@@ -3208,7 +3862,7 @@ function displayCorrectionValue(value) {
           .map((entry) =>
             entry.reference
               ? `${entry.type}: ${entry.reference}`
-              : `${entry.alias} (${entry.type === "DIRECTA" ? "Directa" : "Indirecta"})`,
+              : `${entry.alias || "Identificación sin registrar"} (${entry.type === "DIRECTA" ? "Directa" : entry.type === "INDIRECTA" ? "Indirecta" : "Tipo sin registrar"})`,
           )
           .join("; ")
       : "Sin registros";

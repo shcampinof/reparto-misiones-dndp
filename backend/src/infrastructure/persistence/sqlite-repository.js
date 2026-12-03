@@ -1,5 +1,5 @@
 import { assertStateHistory } from "./state-integrity.js";
-import { DatabaseSync } from "node:sqlite";
+import { createRequire } from "node:module";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createDemoSeed } from "../demo/seeds.js";
@@ -9,6 +9,7 @@ import { AppError } from "../../shared/errors.js";
 // No state cache: every transaction reads again AFTER obtaining the writer lock.
 export class SqliteRepository {
   constructor(filename, seedFactory = createDemoSeed) {
+    const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
     this.seedFactory = seedFactory;
     mkdirSync(dirname(resolve(filename)), { recursive: true });
     this.db = new DatabaseSync(filename);

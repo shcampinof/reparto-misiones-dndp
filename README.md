@@ -1,112 +1,144 @@
 # SIGIP-DP
 
-Preparación de Oracle Linux y adaptador Oracle de desarrollo: [guía 36](docs/sigip/36_ENTORNO_LINUX_Y_ADAPTADOR_ORACLE.md). Incluye instalación, servicio systemd de usuario, `.env.oracle.example`, migraciones, transacciones asíncronas y activación sin perder la configuración anterior. La conexión real sigue pendiente de listener/credenciales y pruebas contra el esquema institucional.
+Sistema de Información para la Gestión Investigativa y Pericial de la Defensoría del Pueblo. Monolito React + Express con estrategias, estados y permisos separados para Investigación y Víctimas.
 
-Demostración funcional del **Sistema de Información para la Gestión Investigativa y Pericial de la Defensoría del Pueblo**. Conserva estrategias y estados separados para Investigación y Víctimas sobre un monolito modular React + Express.
+Repositorio: [shcampinof/reparto-misiones-dndp](https://github.com/shcampinof/reparto-misiones-dndp).
 
-- Repositorio canónico: `https://github.com/shcampinof/reparto-misiones-dndp`
-- Space canónico: `https://huggingface.co/spaces/shcampinof/reparto-misiones-dndp`
-- Aplicación desplegada: `https://shcampinof-reparto-misiones-dndp.hf.space`
+**Estado del 2 de diciembre de 2026:** el servicio de desarrollo utiliza **Oracle como único motor de persistencia**. Los formularios, reparto, documentos, borradores, auditoría y notificaciones están conectados al núcleo relacional. La transferencia de SQLite se verificó íntegramente y el servicio está activo en <http://172.31.76.190>, accesible por la red institucional/VPN.
 
-> Entorno público de pruebas funcionales: utiliza únicamente identidades y referencias ficticias. Nunca debe contener datos personales reales, documentos institucionales, secretos ni conexión Oracle. SQLite conserva operaciones y archivos mientras se mantenga su disco; el disco ordinario de Hugging Face es efímero frente a reemplazos del contenedor.
+El [informe 41](docs/sigip/41_ORACLE_UNICO_MOTOR_DEL_APLICATIVO.md) detalla la evolución 003, los datos conservados, pruebas reales, configuración y límites. El [informe 40](docs/sigip/40_ESTADO_ACTUAL_Y_SERVICIO_PRUEBAS.md) conserva el despliegue SQLite histórico. Los SQL 001/002 aplicados permanecen congelados.
 
-## Mejoras autónomas sin acceso institucional
+El entorno conserva identidades sintéticas y políticas provisionales. Usar únicamente información ficticia. El alta institucional de SSO, correo, IRIS, SharePoint y antivirus siguen pendientes; migrar el motor no los activa ni ratifica reglas institucionales. La integración Entra está implementada, pendiente de configuración/activación según la guía 42.
 
-[Incremento 33](docs/sigip/33_MEJORAS_AUTONOMAS_HUGGING_FACE.md): documentos por encargo con historial y reintento, corrección de adjuntos de Víctimas, borradores privados en servidor, filtros combinados, constancias imprimibles, avisos leídos y estado técnico. Docker admite PDF de 10 MB y hasta 30 MB en radicación; los límites son configurables. Incluye copias SQLite verificadas y restauración por CLI. Sin volumen duradero, base y copias locales siguen siendo efímeras. Antivirus: adaptador ClamAV opcional, sin motor activo por defecto.
+## Ejecución
 
-## Ejecución local
+Requiere Node.js 24.11 o superior dentro de la serie 24, dependencias instaladas y acceso a un esquema Oracle de desarrollo con las evoluciones 001/002/003 y la importación ya verificadas. El arranque no migra el esquema ni crea semillas.
 
-Requiere Node.js 24.11 y npm, también fijado en Docker. Usa `node:sqlite` sin dependencias nativas adicionales.
+Para las identidades sintéticas existentes, copiar `.env.demo.example` a `.env` y completar credenciales Oracle únicamente en el archivo privado. No sustituir la configuración del servidor ya desplegado. Para un entorno sin cuentas sintéticas, usar `.env.example`; la integración de identidad institucional continúa pendiente.
 
-```powershell
-Copy-Item .env.demo.example .env
+```bash
 cd backend
 npm ci
 npm start
 ```
 
-En otra terminal:
+Frontend de desarrollo en otra terminal:
 
-```powershell
+```bash
 cd frontend
 npm ci
 npm run dev
 ```
 
-- Aplicación: `http://localhost:5173`
-- API: `http://localhost:4000`
-- Salud: `http://localhost:4000/api/health`
+Valores nuevos: API `http://localhost:7860`; interfaz de desarrollo `http://localhost:5174`. El proceso publicado conserva su configuración anterior hasta la siguiente activación. En el servidor, Express sirve la interfaz compilada y Nginx publica la dirección privada. No se necesita mantener Vite abierto.
 
-La pantalla inicial ofrece acceso directo, sin contraseñas, a perfiles de presentación. Investigación incluye Administrador, Defensor, Investigador, PAG Investigación, Gestor Operativo Regional, Gestor Central de Excepciones y Defensor Regional; Víctimas incluye RJV, PAG/supervisor y peritos psicológico y financiero. Con la configuración provisional, el gestor regional decide prórrogas de su regional y el PAG recibe actividades derivadas. El administrador técnico consulta sin adoptar decisiones operativas; el restablecimiento se deshabilita al usar SQLite.
+`STORAGE_DRIVER=oracle` es el valor predeterminado. SQLite sólo se admite en pruebas automatizadas con `NODE_ENV=test` y como fuente de la herramienta de transferencia; una caída de Oracle no cambia el motor. Los fixtures en memoria sirven para pruebas y demostraciones explícitas.
 
-En desarrollo, las cuentas de presentación se habilitan con `ENABLE_DEMO_ACCOUNTS=true`; el Space usa `DEMO_MODE=true`. No se publican credenciales.
+## Operación del servidor
 
-## Servicio local con PM2
-
-Desde la raíz del repositorio, con Node.js 24.11 y las dependencias del backend y frontend instaladas:
-
-```powershell
-npm.cmd --prefix deploy/local ci
-npm.cmd --prefix frontend run build
-.\deploy\local\service.ps1 start
-.\deploy\local\service.ps1 save
+```bash
+systemctl --user status sigip-dp --no-pager
+curl -fsS http://127.0.0.1:4000/api/ready
+cd backend
+npm run oracle:check
+SIGIP_ENV_FILE=/home/RMTDEV/reparto-misiones-dndp/.env npm run oracle:runtime -- verify
 ```
 
-Interfaz y API se sirven juntas en `http://localhost:4000`; salud en `http://localhost:4000/api/health` y persistencia en `http://localhost:4000/api/ready`. PM2 ejecuta una sola instancia con SQLite y reinicia el servicio si falla, sin restablecer los datos al arrancar. Se conserva la configuración local de `.env` y se habilitan perfiles sintéticos para visualización local. La configuración escucha únicamente en este equipo.
+Readiness debe informar `oracle-transactional`. `sigip-dp` es el servicio systemd de usuario habilitado con linger; cerrar SSH no detiene la aplicación. Nginx continúa como proxy y el acceso HTTP es de pruebas por red privada/VPN.
 
-Administración: `.\deploy\local\service.ps1 status`, `logs`, `restart` o `stop`. Después de cambiar la interfaz, vuelva a compilar y reinicie. PM2 guarda sus registros y estado en `tmp/pm2-sigip/`, excluido de Git. Después de reiniciar Windows, ejecute `.\deploy\local\service.ps1 resurrect`; no se instala arranque automático de Windows.
+La copia SQLite histórica se conserva, pero no recibe operaciones nuevas. Las copias SQLite programadas están deshabilitadas para este servicio. El respaldo Oracle sigue diferido por la decisión documentada del usuario; la copia de transferencia no cubre operaciones futuras en Oracle.
 
-La configuración PM2 permite los orígenes locales de los puertos 4000 y 5173. Para comprobar también las cabeceras `Origin` que usa el navegador al cargar JavaScript y CSS, ejecute `node deploy/local/smoke-check.mjs` con el servicio activo. Esta verificación incluye ambos nombres locales, perfiles de ambas áreas, persistencia y rechazo de orígenes externos.
+Para otro entorno, seguir el procedimiento de la guía 41. `oracle:runtime` separa preflight, migración, importación y verificación; exige destino/hash explícitos para DDL, rechaza aplicaciones parciales y no sobrescribe un destino inicializado. Los comandos antiguos `oracle:migrate`/`oracle:init` remiten al procedimiento relacional. `deploy/linux/activate-oracle.sh` sólo activa una configuración ya migrada/verificada indicada en `SIGIP_ENV_FILE`.
+
+## SSO Entra y publicación
+
+Implementación y solicitud lista para TIC: [guía 42](docs/sigip/42_SSO_ENTRA_Y_PUBLICACION.md).
+React usa MSAL/PKCE; Express valida access tokens de SIGIP API con JWKS y carga los
+perfiles habilitados desde Oracle. La evolución 004 está preparada, no aplicada.
+Faltan el registro API/scope/consentimiento, las cuentas piloto y el alta local de
+perfiles. El servicio actual conserva el acceso sintético hasta completar el alta.
+
+Variables privadas: `frontend/.env.local` (IDs, scope, retorno de desarrollo),
+`frontend/.env.production.local` (retorno del compilado publicado en pruebas) y `.env` activo (API/Oracle).
+`https://cliodev.defensoria.gov.co/` es el ambiente institucional de **pruebas**.
+La URL institucional de producción está pendiente de confirmación. El nombre
+`production` de Vite/Node se refiere al modo optimizado de ejecución, que también
+se usa al publicar el ambiente de pruebas.
+No incluir Secret ID ni Value. Comprobar sin imprimir valores:
+
+```bash
+node deploy/check-configuration.mjs
+node deploy/check-configuration.mjs --production
+```
+
+Desarrollo nuevo: Vite `5174`, Express `PORT=7860`, proxy configurado mediante
+`VITE_DEV_API_TARGET`, navegador con `VITE_API_BASE_URL=/api`. Publicación del compilado: Express
+sirve frontend compilado y `/api` en un único puerto, con fallback SPA y 404 JSON
+para API. `compose.yaml` publica `${HOST_PORT}:${PORT}` y fuerza `HOST=0.0.0.0`.
+La guía explica compilación aislada, inicio, TLS directo, proxy confiable y pruebas.
+No se reinició el proceso publicado ni se cambió su proxy durante esta entrega.
+
+## Consolidación funcional e interfaz
+
+La [consolidación del MVP](docs/sigip/41_CONSOLIDACION_MVP.md) registra los incrementos de entrega con prórroga pendiente y recálculo controlado cuando no hay candidato. Incluye sus pruebas con dobles y la validación Oracle en un entorno aislado que sigue pendiente; estos cambios no se presentan como desplegados ni como reglas institucionales ratificadas.
+
+La interfaz incorpora [navegación y bandejas orientadas a tareas](docs/sigip/42_UX_UI_ORIENTADA_A_TAREAS.md) y [asistentes de radicación](docs/sigip/43_ASISTENTES_DE_RADICACION_UX.md) con instrucciones por paso, resumen de confirmación, soportes explícitos, borradores visibles y recuperación de errores. La documentación conserva la [evidencia comparativa y de publicación del frontend](docs/ux/radicacion/README.md). El despliegue visual tiene su propio registro y no implica la activación de SSO ni la publicación de todos los cambios del backend.
 
 ## Verificación
 
-Actualización del 16-oct-2026: [funcionamiento persistente y políticas provisionales](docs/sigip/30_INCREMENTO_FUNCIONAL_PERSISTENTE_2026_10_16.md). Incluye prórrogas independientes por área, remisión regional, continuaciones de Víctimas al mismo perito, archivos de solicitud descargables, idempotencia y conservación del historial. Estas decisiones de implementación fueron autorizadas por el usuario y no se presentan como aprobación institucional. Los avisos quedan en bandeja; correo e IRIS siguen sin conexión institucional.
-
-```powershell
+```bash
 cd backend
-npm run lint
-npm run format:check
-npm test
+npm run check
+SIGIP_ENV_FILE=/ruta/configuracion-privada.env SIGIP_ORACLE_RUNTIME_LIVE=true node --test test/oracle/runtime-live.test.js
 
-cd ..\frontend
+cd ../frontend
 npm run lint
 npm run format:check
 npm run build
-npm run test:browser
-npx playwright test --config playwright.functional.config.js
 ```
 
-Las pruebas API y de navegador recorren ambos flujos completos, asistentes de radicación, personas múltiples, devolución/corrección/reenvío en Víctimas, autorización por área/región/titularidad, reparto automático por hito, restricción operativa de perfiles consultivos y restablecimiento reproducible.
+La suite real 003 usa SQL y restricciones Oracle, valida ambos flujos, documentos, permisos, idempotencia, rollback y bloqueo entre conexiones. Sus operaciones se revierten al terminar. Los tests generales omiten las suites reales salvo habilitación explícita. Las pruebas de navegador existentes usan puertos locales propios; no iniciarlas sobre el puerto del servicio publicado.
 
-## Despliegue vigente
-
-- La versión funcional se publica en el Space Docker canónico: `https://shcampinof-reparto-misiones-dndp.hf.space`.
-- GitHub Pages queda como alternativa manual para el frontend. Requiere configurar `VITE_API_URL` con una API pública HTTPS operativa; no se activa automáticamente al actualizar `main`.
-
-## Arquitectura de la demo
+## Arquitectura
 
 ```text
 backend/src/
-  app/                         composición HTTP
-  infrastructure/demo/         semillas y repositorio temporal sustituible
-  infrastructure/persistence/  SQLite transaccional, migraciones e índices de dominio
-  modules/core/                 identidad, autorización y salud
-  modules/investigacion/        frontera del flujo investigativo
-  modules/victimas/             frontera del flujo pericial
-  modules/assignment/strategies estrategias separadas de reparto
-  modules/demo/                 caso de uso integrado para la presentación
-frontend/src/                   acceso por roles, tableros, acciones y trazabilidad
+  app/                                      composición HTTP
+  infrastructure/demo/                      fixtures de presentación y doble de pruebas
+  infrastructure/persistence/oracle/
+    evolution/                              SQL 001/002/003 y ejecutores
+    relational/                             casos, solicitudes y adaptación del aplicativo
+  modules/core/                             autorización, catálogos, calendarios y documentos
+  modules/investigacion/                     frontera del flujo investigativo
+  modules/victimas/                          frontera del flujo pericial
+  modules/assignment/strategies/             reparto separado por área
+  modules/demo/                             casos de uso integrados actuales
+frontend/src/                               portal, formularios y seguimiento
 ```
 
-Cada reparto registra candidatos, exclusiones, métricas y motivo. El cliente nunca envía el funcionario seleccionado. Si no existe una regla vigente de plazo, la interfaz omite días restantes, semáforo y oportunidad, y el catálogo indica que el plazo es parametrizable por servicio.
+Casos, solicitudes e ítems utilizan el núcleo relacional existente; las entidades complementarias se relacionan con él. Cada reparto conserva candidatos, exclusiones, métricas y versión de política. Las versiones documentales anteriores y la auditoría se preservan. Los campos extensibles se almacenan por entidad en CLOB JSON. La reconstrucción del estado y el bloqueo global de escritura son límites técnicos a evaluar antes del piloto institucional.
 
-## Límites
+## Otros empaquetados
 
-- SQLite usa WAL, escritura serializada y rollback. Dos migraciones reproducibles conservan casos, solicitudes, ítems, asignaciones, personas por versión, documentos, outbox y auditoría. El agregado JSON de compatibilidad todavía requiere descomposición para el modelo Oracle.
-- Los plazos no se presentan como aprobados mientras no exista una regla vigente aplicable.
-- Oracle, SharePoint, AD/Entra ID, correo, migración histórica y datos institucionales no están habilitados.
-- La instancia en servidor será el entorno institucional; el Space público no debe tratarse como ambiente productivo.
+PM2 local selecciona Oracle y obtiene las credenciales de la configuración privada. Docker también selecciona Oracle y exige configuración externa; no contiene credenciales ni debe conectarse a la base institucional desde un hosting público.
 
-La [guía de pruebas e integración](docs/sigip/32_GUIA_ENTORNO_PRUEBAS_Y_TRANSICION_ORACLE.md) explica configuración, copias de seguridad, límites y separación de identidad institucional. La [solicitud al área funcional](docs/sigip/31_SOLICITUD_RATIFICACION_AREA_FUNCIONAL.md) está redactada y no se ha enviado.
+El Space público histórico `https://huggingface.co/spaces/shcampinof/reparto-misiones-dndp` no se actualizó en esta entrega y no representa la persistencia del servicio privado vigente. La publicación institucional usa Express para frontend y API; el workflow manual de GitHub Pages queda deshabilitado para este modelo. No se publicó una dirección nueva de Internet.
 
-Consulte [la guía de demostración](docs/sigip/11_GUIA_DE_DEMOSTRACION.md), [la línea base técnica](docs/sigip/08_LINEA_BASE_TECNICA.md), [la base de ingeniería](docs/sigip/08A_BASE_INGENIERIA_IMPLEMENTADA.md) y [las brechas funcionales/RACI](docs/sigip/14_BRECHAS_FUNCIONALES_Y_RACI.md).
+## Actualización en GitHub
+
+Desde el checkout principal, comprobar que la rama actual sea `codex/oracle-linux-development` y revisar los cambios antes de confirmarlos:
+
+```bash
+cd /home/RMTDEV/reparto-misiones-dndp
+git status --short --branch
+git fetch origin
+git add -A
+git diff --cached --stat
+git diff --cached --check
+git diff --cached
+git commit -m "feat: consolidar Oracle, SSO y mejoras de radicación"
+git push -u origin codex/oracle-linux-development
+git status --short --branch
+```
+
+`git add -A` incluye todos los cambios locales no ignorados. La configuración privada `.env`, los archivos locales de entorno del frontend, las dependencias, los datos y las compilaciones están excluidos por `.gitignore`. El push publica los commits pendientes y el nuevo commit en esa rama; la integración en `main` se realiza mediante una solicitud de cambios (pull request) en GitHub. Este procedimiento no ejecuta migraciones ni despliega el servicio. El trabajo separado en `codex/ux-radicacion` conserva su propia rama e historial.

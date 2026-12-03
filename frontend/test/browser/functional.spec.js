@@ -6,15 +6,21 @@ async function choose(page, userId, area = "INVESTIGACION") {
   await page.goto("/");
   if (area === "VICTIMAS")
     await page.getByRole("tab", { name: "Víctimas" }).click();
+  await expect(
+    page.getByRole("button", { name: "Ingresar al portal" }),
+  ).toBeEnabled();
   await page.getByLabel("Perfil de acceso").selectOption(userId);
+  await expect(page.getByLabel("Perfil de acceso")).toHaveValue(userId);
   await page.getByRole("button", { name: "Ingresar al portal" }).click();
   await expect(page.getByText("Solicitudes y encargos")).toBeVisible();
+  if (["demo-defensor", "demo-rjv"].includes(userId))
+    await page.locator(".intake-entry:visible > summary").click();
 }
 async function logout(page) {
   await page.getByRole("button", { name: "Cerrar sesión" }).click();
 }
 const card = (page, value) =>
-  page.locator(".request-card").filter({ hasText: value });
+  page.locator(".request-card:visible").filter({ hasText: value });
 
 test("interfaz sobria sin etiquetas de pruebas y detalle centrado accesible", async ({
   page,
@@ -50,6 +56,7 @@ test("interfaz sobria sin etiquetas de pruebas y detalle centrado accesible", as
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await dialog.getByRole("button", { name: "Documentos", exact: true }).click();
+  await expect(dialog.getByLabel("Archivo de soporte PDF")).toBeVisible();
   const visibleControls = dialog.locator(
     "button:visible:not([disabled]), a:visible, input:visible:not([disabled]), select:visible:not([disabled]), textarea:visible:not([disabled]), summary:visible",
   );
@@ -299,6 +306,7 @@ test("borrador privado recupera formulario después de recargar", async ({
     page.getByText("Borrador guardado en servidor", { exact: true }),
   ).toBeVisible();
   await page.reload();
+  await page.locator(".intake-entry:visible > summary").click();
   await page.getByText(/Borradores guardados/).click();
   await page
     .locator(".draft-panel li")
@@ -376,11 +384,14 @@ test("filtros combinados ocultan y recuperan encargos sin ampliar permisos", asy
   await page
     .getByLabel("Buscar misión, SPOA, radicado o responsable")
     .fill("NO-EXISTE-TEST");
-  await expect(page.locator(".request-grid .request-card")).toHaveCount(0);
+  await expect(page.locator(".request-grid .request-card:visible")).toHaveCount(
+    0,
+  );
   await page.getByRole("button", { name: "Limpiar filtros" }).click();
   await expect(
-    page.locator(".request-grid .request-card").first(),
+    page.locator(".request-grid .request-card:visible").first(),
   ).toBeVisible();
+  await page.locator(".advanced-filters > summary").click();
   await page
     .locator(".request-filters")
     .getByLabel("Regional", { exact: true })
@@ -390,7 +401,7 @@ test("filtros combinados ocultan y recuperan encargos sin ampliar permisos", asy
     .getByRole("button", { name: /^En ejecución/ })
     .click();
   await expect(
-    page.locator(".request-grid .request-card").first(),
+    page.locator(".request-grid .request-card:visible").first(),
   ).toBeVisible();
 });
 

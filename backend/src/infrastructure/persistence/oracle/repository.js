@@ -12,6 +12,7 @@ import { encodeState, decodeState } from "./codec.js";
 
 export class OracleRepository {
   driver = "oracle";
+  controlTable = "SIGIP_CONTROL";
   constructor(pool, config) {
     this.pool = pool;
     this.config = config;
@@ -51,7 +52,7 @@ export class OracleRepository {
         this.config,
         async (connection) => {
           const result = await connection.execute(
-            "SELECT REVISION, INICIALIZADO FROM SIGIP_CONTROL WHERE ID=1 FOR UPDATE WAIT 15",
+            `SELECT REVISION, INICIALIZADO FROM ${this.controlTable} WHERE ID=1 FOR UPDATE WAIT 15`,
             {},
             queryOptions,
           );
@@ -108,7 +109,7 @@ export class OracleRepository {
       const response = structuredClone(result);
       await this.write(connection, before, draft);
       await connection.execute(
-        "UPDATE SIGIP_CONTROL SET REVISION=REVISION+1 WHERE ID=1",
+        `UPDATE ${this.controlTable} SET REVISION=REVISION+1 WHERE ID=1`,
       );
       await connection.commit();
       return response;
@@ -118,7 +119,11 @@ export class OracleRepository {
   async write(connection, before, after) {
     const old = before ? encodeState(before) : {};
     const next = encodeState(after);
-    for (const entry of model) {
+    await this.writeRows(connection, old, next, model);
+  }
+
+  async writeRows(connection, old, next, entries) {
+    for (const entry of entries) {
       const previous = new Map((old[entry.table] || []).map((r) => [r.ID, r]));
       const columns = ["ID", "ORDEN", "DATOS", ...Object.keys(entry.columns)];
       for (const row of next[entry.table]) {
@@ -180,7 +185,7 @@ export class OracleRepository {
   async check() {
     return withOracleConnection(this.pool, this.config, async (connection) => {
       const result = await connection.execute(
-        "SELECT REVISION, INICIALIZADO FROM SIGIP_CONTROL WHERE ID=1",
+        `SELECT REVISION, INICIALIZADO FROM ${this.controlTable} WHERE ID=1`,
         {},
         queryOptions,
       );

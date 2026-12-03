@@ -46,10 +46,12 @@ for (const [area, user] of [
     await page.getByLabel("Perfil de acceso").selectOption(user);
     await page.getByRole("button", { name: "Ingresar al portal" }).click();
     await expect(page.getByText("Solicitudes y encargos")).toBeVisible();
-    if (user === "demo-defensor" || user === "demo-rjv")
+    if (user === "demo-defensor" || user === "demo-rjv") {
+      await page.locator(".intake-entry:visible > summary").click();
       await expect(
         page.getByRole("button", { name: "Siguiente", exact: true }),
       ).toBeVisible();
+    }
     await page.reload();
     await expect(page.getByText("Solicitudes y encargos")).toBeVisible();
     expect(errors).toEqual([]);

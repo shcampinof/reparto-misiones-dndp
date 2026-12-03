@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import path from "node:path";
+import { authConfiguration, transportConfiguration } from "./entra.js";
 
 const ENVIRONMENTS = new Set(["development", "test", "production"]);
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error", "silent"]);
@@ -47,18 +49,24 @@ export function createConfig(env = process.env) {
   if (demoEnabled && environment === "production" && !productionDemoMode) {
     issues.push("ENABLE_DEMO_ACCOUNTS no puede habilitarse en produccion");
   }
+  const identity = authConfiguration(env, demoEnabled, issues);
+  const transport = transportConfiguration(env, issues);
 
   let jwtSecret = String(env.JWT_SECRET || "").trim();
   let ephemeralJwtSecret = false;
   if (!jwtSecret) {
-    if (environment === "production") {
+    if (environment === "production" && identity.provider !== "entra") {
       issues.push("JWT_SECRET es obligatorio en produccion");
-    } else {
+    } else if (identity.provider !== "entra") {
       jwtSecret = crypto.randomBytes(32).toString("hex");
       ephemeralJwtSecret = true;
     }
   }
-  if (environment === "production" && jwtSecret.length < 32) {
+  if (
+    environment === "production" &&
+    identity.provider !== "entra" &&
+    jwtSecret.length < 32
+  ) {
     issues.push("JWT_SECRET debe tener al menos 32 caracteres en produccion");
   }
 
@@ -83,21 +91,21 @@ export function createConfig(env = process.env) {
 
   const config = {
     environment,
+    ...transport,
     host: env.HOST || "0.0.0.0",
-    port: integerValue(
-      env.PORT,
-      environment === "production" ? 7860 : 4000,
-      "PORT",
-      issues,
-    ),
+    port: integerValue(env.PORT, 7860, "PORT", issues),
     serviceName: env.SERVICE_NAME || "sigip-dp-api",
     serviceVersion: env.SERVICE_VERSION || "1.0.0",
     logLevel,
-    staticDir: String(env.STATIC_DIR || "").trim() || null,
+    staticDir: String(env.STATIC_DIR || "").trim()
+      ? path.resolve(env.STATIC_DIR)
+      : environment === "production"
+        ? path.resolve(import.meta.dirname, "../../../frontend/dist")
+        : null,
     demoResetOnStart: booleanValue(env.DEMO_RESET_ON_START, true),
     storage: {
       driver:
-        env.STORAGE_DRIVER || (environment === "test" ? "memory" : "sqlite"),
+        env.STORAGE_DRIVER || (environment === "test" ? "memory" : "oracle"),
       filename: env.SQLITE_PATH || "./data/sigip.sqlite",
     },
     oracle: {
@@ -139,9 +147,10 @@ export function createConfig(env = process.env) {
       env.CORS_ORIGINS,
       environment === "production"
         ? []
-        : ["http://localhost:5173", "http://127.0.0.1:5173"],
+        : ["http://localhost:5174", "http://127.0.0.1:5174"],
     ),
     auth: {
+      ...identity,
       jwtSecret,
       ephemeralJwtSecret,
       demoEnabled,
@@ -151,6 +160,10 @@ export function createConfig(env = process.env) {
 
   if (!["sqlite", "memory", "oracle"].includes(config.storage.driver))
     issues.push("STORAGE_DRIVER debe ser sqlite, memory u oracle");
+  if (config.storage.driver === "sqlite" && environment !== "test")
+    issues.push(
+      "SQLite sólo se admite en pruebas automatizadas; el aplicativo usa Oracle",
+    );
   if (config.storage.driver === "oracle") {
     if (["SYS", "SYSTEM"].includes(config.oracle.user.toUpperCase()))
       issues.push(

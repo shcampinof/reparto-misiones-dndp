@@ -1,0 +1,26 @@
+services:
+  sigip:
+    build:
+      context: .
+      args:
+        VITE_ENTRA_TENANT_ID: ${ENTRA_TENANT_ID:?Falta ENTRA_TENANT_ID}
+        VITE_ENTRA_CLIENT_ID: ${ENTRA_FRONTEND_CLIENT_ID:?Falta ENTRA_FRONTEND_CLIENT_ID}
+        VITE_ENTRA_API_SCOPE: api://${ENTRA_API_CLIENT_ID:?Falta ENTRA_API_CLIENT_ID}/${ENTRA_REQUIRED_SCOPE:-access_as_user}
+        VITE_ENTRA_REDIRECT_URI: ${PUBLIC_ORIGIN:?Falta PUBLIC_ORIGIN}/
+    env_file:
+      - ${SIGIP_ENV_FILE:-.env}
+    environment:
+      NODE_ENV: production
+      AUTH_PROVIDER: entra
+      HOST: 0.0.0.0
+      PORT: ${PORT:-7860}
+      STATIC_DIR: /app/public
+      ENABLE_DEMO_ACCOUNTS: "false"
+      DEMO_MODE: "false"
+      ORACLE_SEED_DEMO: "false"
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    ports:
+      - "${HOST_PORT:-7860}:${PORT:-7860}"
+    init: true
+    restart: unless-stopped
+    stop_grace_period: 30s

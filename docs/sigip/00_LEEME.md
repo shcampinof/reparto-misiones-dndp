@@ -1,5 +1,13 @@
 # Paquete de definición funcional — SIGIP-DP
 
+Actualización UX/UI del 2-dic-2026: [43 — Asistentes de radicación](43_ASISTENTES_DE_RADICACION_UX.md). Captura, orientación, soportes, confirmación y recuperación; evidencia responsive y publicación del frontend.
+
+Actualización UX/UI del 2-dic-2026: [42 — Primer incremento orientado a tareas](42_UX_UI_ORIENTADA_A_TAREAS.md). Cabecera, bandeja, filtros y acceso por perfil; incluye capturas comparables y validación local, sin publicación ni cambios de reglas.
+
+Actualización del 2-dic-2026: [42 — SSO Entra y publicación](42_SSO_ENTRA_Y_PUBLICACION.md). Integración implementada con pruebas aisladas, variables locales preparadas y solicitud a TIC. Alta de API/consentimiento, evolución 004, perfiles y TLS pendientes antes de activar SSO real.
+
+Actualización del 2-dic-2026: [41 — Oracle como único motor del aplicativo](41_ORACLE_UNICO_MOTOR_DEL_APLICATIVO.md). Servicio activo sobre el núcleo relacional, transferencia completa de SQLite verificada y flujos separados conservados. No altera las decisiones funcionales P.
+
 Actualización del 11-nov-2026: [36 — Linux y preparación Oracle](36_ENTORNO_LINUX_Y_ADAPTADOR_ORACLE.md). Adaptador, migraciones y configuración preparados para desarrollo; acceso Oracle real y validación institucional pendientes. No altera el estado de las decisiones funcionales P.
 
 Presentación de cambios: [34 — Guion con perfiles, pasos y mensajes](34_GUION_PRESENTACION_CAMBIOS.md). Incluye los ocho ajustes originales y las mejoras autónomas publicadas.

@@ -1,21 +1,37 @@
+import { useState } from "react";
 export function VictimsCaseFields({ form, update }) {
   return (
-    <>
-      <p>
-        Datos del F163. Los campos adicionales se diligencian según el caso.
+    <fieldset className="wizard-field-group">
+      <legend>Datos complementarios del F163</legend>
+      <p className="field-group-help">
+        Diligencie estos datos según el caso; se conservan al cambiar de paso.
       </p>
       {[
         ["offenses", "Delito(s)"],
         ["judicialAuthority", "Autoridad judicial"],
         ["defendantName", "Procesado o postulado"],
         ["requestedMeasures", "Medidas solicitadas o pretensiones"],
-        ["hearingPlace", "Lugar de audiencia"],
       ].map(([field, label]) => (
         <label key={field}>
           {label}
           <input value={form[field] || ""} onChange={update(field)} />
         </label>
       ))}
+      {(form.hearingApplies || form.hearingPlace) && (
+        <label>
+          Lugar de audiencia
+          <input
+            value={form.hearingPlace || ""}
+            onChange={update("hearingPlace")}
+          />
+          {!form.hearingApplies && (
+            <small>
+              Se conserva el lugar registrado. Puede revisarlo aunque no haya
+              una audiencia programada.
+            </small>
+          )}
+        </label>
+      )}
       <label>
         Fecha de sentencia
         <input
@@ -24,73 +40,137 @@ export function VictimsCaseFields({ form, update }) {
           onChange={update("sentenceDate")}
         />
       </label>
-    </>
+    </fieldset>
   );
 }
 
 export function VictimsPersonFields({ person, update }) {
+  const financial = [
+    "monthlyIncome",
+    "emergingDamage",
+    "displacementDays",
+    "incomeSupportReference",
+  ];
+  const hasFinancial = financial.some(
+    (field) =>
+      person[field] !== undefined &&
+      person[field] !== null &&
+      person[field] !== "",
+  );
+  const [expanded, setExpanded] = useState(hasFinancial);
   return (
     <>
-      {[
-        ["identityDocument", "Documento de identidad"],
-        ["factNumber", "Número del hecho"],
-        ["factPlace", "Lugar del hecho"],
-        ["incomeSupportReference", "Soporte del ingreso a la fecha del hecho"],
-        [
-          "contactUnavailableReason",
-          "Motivo de ausencia de contacto directo (solo víctima directa)",
-        ],
-      ].map(([field, label]) => (
-        <label key={field}>
-          {label}
-          <input
-            value={person[field] || ""}
-            onChange={(event) => update(field, event.target.value)}
-          />
-        </label>
-      ))}
-      {[
-        ["birthDate", "Fecha de nacimiento"],
-        ["factDate", "Fecha del hecho"],
-      ].map(([field, label]) => (
-        <label key={field}>
-          {label}
-          <input
-            type="date"
-            value={person[field] || ""}
-            onChange={(event) => update(field, event.target.value)}
-          />
-        </label>
-      ))}
+      <fieldset className="wizard-field-group">
+        <legend>Identificación y datos del hecho</legend>
+        {[
+          ["identityDocument", "Documento de identidad"],
+          ["factNumber", "Número del hecho"],
+          ["factPlace", "Lugar del hecho"],
+        ].map(([field, label]) => (
+          <label key={field}>
+            {label}
+            <input
+              value={person[field] || ""}
+              onChange={(event) => update(field, event.target.value)}
+            />
+          </label>
+        ))}
+        {[
+          ["birthDate", "Fecha de nacimiento"],
+          ["factDate", "Fecha del hecho"],
+        ].map(([field, label]) => (
+          <label key={field}>
+            {label}
+            <input
+              type="date"
+              value={person[field] || ""}
+              onChange={(event) => update(field, event.target.value)}
+            />
+          </label>
+        ))}
+      </fieldset>
+      <details
+        className="person-supplement"
+        open={expanded}
+        onToggle={(event) => setExpanded(event.currentTarget.open)}
+      >
+        <summary>
+          Datos para anexos financieros
+          {hasFinancial ? " · con información registrada" : ""}
+        </summary>
+        <p>
+          Complete los datos que correspondan al caso. Al plegar este apartado
+          se conservan los valores registrados. La liquidación corresponde al
+          perito financiero.
+        </p>
+        <div className="supplement-fields">
+          {[
+            [
+              "monthlyIncome",
+              "Ingreso laboral mensual a la fecha del hecho (financiero)",
+              "0.01",
+            ],
+            [
+              "emergingDamage",
+              "Daño emergente documentado por el RJV (financiero)",
+              "0.01",
+            ],
+            ["displacementDays", "Días de desplazamiento (financiero)", "1"],
+          ].map(([field, label, step]) => (
+            <label key={field}>
+              {label}
+              <input
+                type="number"
+                min="0"
+                step={step}
+                value={person[field] ?? ""}
+                onChange={(event) => update(field, event.target.value)}
+              />
+            </label>
+          ))}
+          <label>
+            Soporte del ingreso a la fecha del hecho
+            <input
+              value={person.incomeSupportReference || ""}
+              onChange={(event) =>
+                update("incomeSupportReference", event.target.value)
+              }
+            />
+          </label>
+        </div>
+      </details>
+    </>
+  );
+}
+
+export function VictimsContactFields({ person, update }) {
+  return (
+    <fieldset className="wizard-field-group">
+      <legend>Contacto y ubicación actual</legend>
       <label>
-        Ingreso laboral mensual a la fecha del hecho (financiero)
+        Teléfono
         <input
-          type="number"
-          min="0"
-          step="0.01"
-          value={person.monthlyIncome ?? ""}
-          onChange={(event) => update("monthlyIncome", event.target.value)}
+          value={person.phone || ""}
+          onChange={(event) => update("phone", event.target.value)}
         />
       </label>
       <label>
-        Daño emergente documentado por el RJV (financiero)
+        Correo
         <input
-          type="number"
-          min="0"
-          step="0.01"
-          value={person.emergingDamage ?? ""}
-          onChange={(event) => update("emergingDamage", event.target.value)}
+          type="email"
+          value={person.email || ""}
+          onChange={(event) => update("email", event.target.value)}
         />
       </label>
       <label>
-        Días de desplazamiento (financiero)
-        <input
-          type="number"
-          min="0"
-          step="1"
-          value={person.displacementDays ?? ""}
-          onChange={(event) => update("displacementDays", event.target.value)}
-        />
+        Canal preferido
+        <select
+          value={person.preferredChannel || ""}
+          onChange={(event) => update("preferredChannel", event.target.value)}
+        >
+          <option>Correo</option>
+          <option>Teléfono</option>
+        </select>
       </label>
       {[
         ["address", "Dirección actual"],
@@ -105,12 +185,22 @@ export function VictimsPersonFields({ person, update }) {
           />
         </label>
       ))}
-      <small>
+      {(person.type === "DIRECTA" || person.contactUnavailableReason) && (
+        <label>
+          Motivo de ausencia de contacto directo (solo víctima directa)
+          <input
+            value={person.contactUnavailableReason || ""}
+            onChange={(event) =>
+              update("contactUnavailableReason", event.target.value)
+            }
+          />
+        </label>
+      )}
+      <small className="field-group-help">
         Si la víctima directa no puede ser contactada, registre la razón y un
-        familiar localizable en el mismo núcleo. Los valores de liquidación
-        corresponden al perito financiero.
+        familiar localizable en el mismo núcleo.
       </small>
-    </>
+    </fieldset>
   );
 }
 

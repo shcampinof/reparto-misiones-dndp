@@ -12,3 +12,5 @@
 !frontend/vite.config.js
 !frontend/src/
 !frontend/src/**
+!deploy/
+!deploy/healthcheck.cjs

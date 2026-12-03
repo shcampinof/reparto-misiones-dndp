@@ -1,0 +1,92 @@
+[
+  {
+    "userId": "demo-defensor",
+    "area": "INVESTIGACION",
+    "width": 1366,
+    "height": 768,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-defensor",
+    "area": "INVESTIGACION",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-rjv",
+    "area": "VICTIMAS",
+    "width": 1366,
+    "height": 768,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-rjv",
+    "area": "VICTIMAS",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-pag-investigacion",
+    "area": "INVESTIGACION",
+    "width": 1366,
+    "height": 768,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-pag-investigacion",
+    "area": "INVESTIGACION",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-admin",
+    "area": "INVESTIGACION",
+    "width": 1366,
+    "height": 768,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-admin",
+    "area": "INVESTIGACION",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-perito-financiero",
+    "area": "VICTIMAS",
+    "width": 1366,
+    "height": 768,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  },
+  {
+    "userId": "demo-perito-financiero",
+    "area": "VICTIMAS",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "errors": [],
+    "blockedDomainWrites": []
+  }
+]

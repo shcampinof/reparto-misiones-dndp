@@ -22,7 +22,7 @@ for name, source in [(".env", ".env.demo.example"), (".env.oracle", ".env.oracle
         text += "\nSTATIC_DIR=" + str(root / "frontend/dist") + "\n"
     if name == ".env":
         text = text.replace("CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173", "CORS_ORIGINS=http://localhost:4000,http://127.0.0.1:4000,http://localhost:5173,http://127.0.0.1:5173")
-        text += "\n# Oracle: completar .env.oracle y ejecutar deploy/linux/activate-oracle.sh\n"
+        text += "\n# Oracle: completar credenciales y seguir la guía 41 antes de iniciar.\n"
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as handle:
         handle.write(text)
@@ -56,5 +56,5 @@ systemctl --user daemon-reload
 systemctl --user enable sigip-dp.service
 systemctl --user restart sigip-dp.service
 sleep 2
-curl --fail --silent --show-error http://127.0.0.1:4000/api/ready
+node "$sigip_root/deploy/check-ready.mjs"
 printf '\nServicio disponible sólo en loopback; acceso mediante túnel SSH.\n'

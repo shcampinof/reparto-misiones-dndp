@@ -20,12 +20,15 @@
     "oracle:inspect": "node src/infrastructure/persistence/oracle/cli.js inspect",
     "oracle:migrate": "node src/infrastructure/persistence/oracle/cli.js migrate",
     "oracle:init": "node src/infrastructure/persistence/oracle/cli.js init",
-    "test:oracle": "node --test test/oracle/*.test.js"
+    "oracle:runtime": "node src/infrastructure/persistence/oracle/relational/runtime-cli.js",
+    "test:oracle": "node --test test/oracle/*.test.js",
+    "entra:identity": "node src/modules/integrations/entra/identity-cli.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "jsonwebtoken": "^9.0.2",
+    "jwks-rsa": "^4.1.0",
     "oracledb": "^7.0.1"
   },
   "overrides": {

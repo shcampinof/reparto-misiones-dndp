@@ -1,0 +1,89 @@
+{
+  "INVESTIGACION": {
+    "identifierType": "SPOA",
+    "spoa": "110016000049202600099",
+    "processReference": "Juzgado penal municipal · Caso 2026-0099",
+    "delito": "Hurto",
+    "proceduralStage": "INVESTIGACION",
+    "hearingApplies": true,
+    "hearingDate": "2026-10-15",
+    "facts": "Se investiga la sustracción de una bicicleta en un establecimiento de Bogotá. Hay dos personas que presenciaron los hechos y una cámara en el acceso.",
+    "hypothesis": "La ubicación de la persona defendida y la secuencia del registro audiovisual podrían diferir de lo narrado en la denuncia.",
+    "requiredWork": "Ubicar y entrevistar a los testigos, verificar el lugar e identificar los registros disponibles para contrastar la secuencia de los hechos.",
+    "differentialApproach": {
+      "applies": false,
+      "detail": ""
+    },
+    "priority": {
+      "type": "ORDINARIA",
+      "reason": "",
+      "support": ""
+    },
+    "persons": [
+      {
+        "alias": "Daniel Álvarez",
+        "relationship": "Procesado/a",
+        "notes": "Verificar ubicación al momento de los hechos."
+      }
+    ],
+    "documents": [
+      {
+        "type": "SOLICITUD_DEFENSA",
+        "reference": "REF-SOL-2026-0099"
+      }
+    ],
+    "items": [
+      {
+        "service": "SVC_INV_VERIFICACION_TERRENO",
+        "region": "BOGOTA"
+      }
+    ]
+  },
+  "VICTIMAS": {
+    "externalId": "RAD-2026-0004",
+    "law": "LEY_1448",
+    "caseData": {
+      "processReference": "Proceso de reparación 2026-0004",
+      "hearingApplies": true,
+      "hearingDate": "2026-10-20",
+      "facts": "Hechos relevantes para la valoración pericial solicitada."
+    },
+    "persons": [
+      {
+        "alias": "Persona vinculada A",
+        "type": "DIRECTA",
+        "relationship": "Víctima directa",
+        "familyGroup": "Núcleo A",
+        "contact": {
+          "phone": "3000000001",
+          "email": "persona.a@example.invalid",
+          "preferredChannel": "Correo"
+        }
+      },
+      {
+        "alias": "Persona vinculada B",
+        "type": "INDIRECTA",
+        "relationship": "Familiar",
+        "familyGroup": "Núcleo A",
+        "contact": {
+          "phone": "3000000002",
+          "email": "persona.b@example.invalid",
+          "preferredChannel": "Teléfono"
+        }
+      }
+    ],
+    "documents": [
+      {
+        "type": "F163",
+        "reference": "REF-FORM-2026-0004"
+      }
+    ],
+    "items": [
+      {
+        "service": "SVC_VIC_EVALUACION_PSICOLOGICA",
+        "region": "BOGOTA",
+        "law": "LEY_1448"
+      }
+    ]
+  }
+}

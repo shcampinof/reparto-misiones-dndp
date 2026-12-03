@@ -1,5 +1,7 @@
 # Estado actual y servicio de pruebas SIGIP-DP
 
+Actualización del 2-dic-2026: la aplicación fue migrada a **Oracle como único motor activo**. Este informe conserva el estado histórico SQLite del 11-nov; consultar el [informe 41](41_ORACLE_UNICO_MOTOR_DEL_APLICATIVO.md) para implementación, conservación y operación vigentes.
+
 Fecha de comprobación: **11 de noviembre de 2026**. Alcance: inventario, compilación y operación del entorno existente. No se implementaron reglas, endpoints ni migraciones nuevas. Fuente funcional desplegada: `699b36e`, rama `codex/oracle-linux-development` en el servidor Linux.
 
 ## 1. Qué versión está funcionando

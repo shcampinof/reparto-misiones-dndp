@@ -1,4 +1,4 @@
-import { DatabaseSync, backup } from "node:sqlite";
+import { createRequire } from "node:module";
 import {
   existsSync,
   mkdirSync,
@@ -12,6 +12,7 @@ import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export function verifyBackup(filename) {
+  const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite");
   const db = new DatabaseSync(resolve(filename), { readOnly: true });
   try {
     if (db.prepare("PRAGMA integrity_check").get().integrity_check !== "ok")
@@ -35,6 +36,9 @@ export function verifyBackup(filename) {
 }
 
 export async function createBackup(source, destination) {
+  const { DatabaseSync, backup } = createRequire(import.meta.url)(
+    "node:sqlite",
+  );
   const sourcePath = resolve(source),
     destinationPath = resolve(destination);
   if (

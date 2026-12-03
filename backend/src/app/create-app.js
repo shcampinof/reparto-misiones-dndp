@@ -1,5 +1,6 @@
 import cors from "cors";
 import express from "express";
+import { OracleEntraIdentityRepository } from "../infrastructure/persistence/oracle/entra-identity-repository.js";
 import { InMemoryDemoRepository } from "../infrastructure/demo/demo-repository.js";
 import { SqliteRepository } from "../infrastructure/persistence/sqlite-repository.js";
 import { createDemoSeed } from "../infrastructure/demo/seeds.js";
@@ -34,11 +35,17 @@ import {
 import { requestContext } from "../shared/middleware/request-context.js";
 import { requestLogger } from "../shared/middleware/request-logger.js";
 
-export function createApp({ config, logger, clock, repository }) {
+export function createApp({
+  config,
+  logger,
+  clock,
+  repository,
+  identityRepository,
+  tokenVerifier,
+}) {
   const app = express();
   const users = buildDemoUsers(config);
   const authService = createAuthService({ config, users });
-  const authMiddleware = createAuthMiddleware(config);
   const seedFactory = createSeedFactory(config);
   if (config.storage.driver === "oracle" && !repository)
     throw new Error("Inicialice el repositorio Oracle antes de crear la API");
@@ -49,6 +56,15 @@ export function createApp({ config, logger, clock, repository }) {
       : new InMemoryDemoRepository(seedFactory));
   if (config.storage.driver !== "oracle")
     demoRepository.transaction((state) => configureRuntimeState(state, config));
+  const institutionalIdentities =
+    config.auth.provider === "entra"
+      ? identityRepository ||
+        new OracleEntraIdentityRepository(demoRepository, config.auth)
+      : null;
+  const authMiddleware = createAuthMiddleware(config, {
+    identityRepository: institutionalIdentities,
+    tokenVerifier,
+  });
   const catalogService = createCatalogService({ repository: demoRepository });
   const demoService = createDemoService({
     repository: demoRepository,
@@ -69,8 +85,10 @@ export function createApp({ config, logger, clock, repository }) {
   });
 
   app.disable("x-powered-by");
+  app.set("trust proxy", config.trustProxy.length ? config.trustProxy : false);
   app.locals.config = config;
   app.locals.demoRepository = demoRepository;
+  app.locals.identityRepository = institutionalIdentities;
   app.locals.modules = [
     coreModule,
     investigationModule,
@@ -84,20 +102,22 @@ export function createApp({ config, logger, clock, repository }) {
   app.use(requestLogger(logger));
   if (config.corsOrigins.length > 0) {
     app.use(
-      cors({
-        origin(origin, callback) {
-          if (!origin || config.corsOrigins.includes(origin))
-            return callback(null, true);
-          return callback(
-            new AppError(
-              403,
-              "CORS_ORIGIN_DENIED",
-              "Origen no permitido por CORS",
-            ),
-          );
-        },
-        credentials: true,
-        exposedHeaders: ["x-request-id"],
+      cors((req, callback) => {
+        const origin = req.get("Origin");
+        const sameOrigin = origin === `${req.protocol}://${req.get("host")}`;
+        if (!origin || sameOrigin || config.corsOrigins.includes(origin))
+          return callback(null, {
+            origin: true,
+            credentials: true,
+            exposedHeaders: ["x-request-id"],
+          });
+        callback(
+          new AppError(
+            403,
+            "CORS_ORIGIN_DENIED",
+            "Origen no permitido por CORS",
+          ),
+        );
       }),
     );
   }
@@ -113,8 +133,16 @@ export function createApp({ config, logger, clock, repository }) {
     "/api/ready",
     asyncHandler(async (req, res) => res.json(await readinessPayload(req))),
   );
-  app.use("/api/auth", createAuthRouter({ authService, authMiddleware }));
-  if (config.auth.demoEnabled) {
+  app.use(
+    "/api/auth",
+    createAuthRouter({
+      authService,
+      authMiddleware,
+      config,
+      repository: demoRepository,
+    }),
+  );
+  if (config.auth.demoEnabled || config.auth.provider === "entra") {
     app.use(
       "/api/workspace",
       createWorkspaceRouter({
@@ -132,10 +160,17 @@ export function createApp({ config, logger, clock, repository }) {
           await scanPayload(req.body, config);
         next();
       }),
-      createDemoRouter({ authMiddleware, demoService, catalogService }),
+      createDemoRouter({
+        authMiddleware,
+        demoService,
+        catalogService,
+        demoEnabled: config.auth.demoEnabled,
+      }),
     );
   }
 
+  // API misses must never be swallowed by static files or the SPA fallback.
+  app.use("/api", notFoundHandler);
   if (config.staticDir) {
     app.use(express.static(config.staticDir, { index: false }));
     app.get("*", (req, res, next) => {

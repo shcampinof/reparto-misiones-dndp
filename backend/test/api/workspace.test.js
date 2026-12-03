@@ -270,7 +270,7 @@ test("política técnica, carga inválida y escáner obligatorio no disponible",
     app.locals.demoRepository.snapshot().workspaceDocuments,
     undefined,
   );
-  assert.throws(() => createConfig({ FILE_MAX_MB: "-1" }));
+  assert.throws(() => createConfig({ NODE_ENV: "test", FILE_MAX_MB: "-1" }));
   await request(app).get("/api/workspace/VICTIMAS/drafts").expect(401);
 });
 
@@ -475,6 +475,7 @@ test("validación y cuota documental rechazan sin perder el historial; cierre ad
 
 test("contrato de antimalware distingue limpio, infectado e indisponible sin publicar archivos", async () => {
   const config = createConfig({
+    NODE_ENV: "test",
     ANTIMALWARE_COMMAND: "scanner-test",
     REQUIRE_ANTIMALWARE: "true",
   });
@@ -505,7 +506,7 @@ test("contrato de antimalware distingue limpio, infectado e indisponible sin pub
   assert.equal(
     await scanPayload(
       { reason: "sin archivo" },
-      createConfig({ REQUIRE_ANTIMALWARE: "true" }),
+      createConfig({ NODE_ENV: "test", REQUIRE_ANTIMALWARE: "true" }),
     ),
     "SIN_ARCHIVO",
   );

@@ -5,7 +5,15 @@ COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
 COPY frontend/index.html frontend/vite.config.js ./
 COPY frontend/src ./src
-ENV VITE_API_URL=/api
+ARG VITE_ENTRA_TENANT_ID
+ARG VITE_ENTRA_CLIENT_ID
+ARG VITE_ENTRA_API_SCOPE
+ARG VITE_ENTRA_REDIRECT_URI
+ENV VITE_API_BASE_URL=/api \
+    VITE_ENTRA_TENANT_ID=$VITE_ENTRA_TENANT_ID \
+    VITE_ENTRA_CLIENT_ID=$VITE_ENTRA_CLIENT_ID \
+    VITE_ENTRA_API_SCOPE=$VITE_ENTRA_API_SCOPE \
+    VITE_ENTRA_REDIRECT_URI=$VITE_ENTRA_REDIRECT_URI
 RUN npm run build
 
 FROM node:24.11.0-bookworm-slim AS backend-dependencies
@@ -19,15 +27,14 @@ FROM node:24.11.0-bookworm-slim AS runtime
 ENV NODE_ENV=production \
     PORT=7860 \
     HOST=0.0.0.0 \
-    DEMO_MODE=true \
+    DEMO_MODE=false \
     DEMO_RESET_ON_START=false \
-    STORAGE_DRIVER=sqlite \
-    SQLITE_PATH=/app/data/sigip.sqlite \
+    STORAGE_DRIVER=oracle \
     FILE_MAX_MB=10 \
     INTAKE_MAX_MB=30 \
     ITEM_FILES_MAX_MB=50 \
     JSON_MAX_MB=48 \
-    BACKUP_DIRECTORY=/app/data/backups \
+    BACKUP_DIRECTORY= \
     ENABLE_PROVISIONAL_RULES=true \
     STATIC_DIR=/app/public
 
@@ -37,10 +44,11 @@ COPY --chown=1000:1000 backend/package.json ./backend/package.json
 COPY --chown=1000:1000 backend/src ./backend/src
 COPY --chown=1000:1000 --from=backend-dependencies /build/backend/node_modules ./backend/node_modules
 COPY --chown=1000:1000 --from=frontend-build /build/frontend/dist ./public
+COPY --chown=1000:1000 deploy/healthcheck.cjs ./healthcheck.cjs
 
 USER 1000:1000
 EXPOSE 7860
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||7860)+'/api/ready').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"
+  CMD node healthcheck.cjs
 
 CMD ["node", "backend/src/server.js"]

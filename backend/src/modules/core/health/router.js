@@ -28,6 +28,7 @@ export function createHealthRouter({ config }) {
 
 export async function readinessPayload(req) {
   await req.app.locals.demoRepository?.check?.();
+  await req.app.locals.identityRepository?.check?.();
   return {
     ok: true,
     status: "ready",

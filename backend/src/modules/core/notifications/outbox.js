@@ -4,6 +4,20 @@ export function enqueueWorkflowNotifications(state, request, at) {
   state.outbox ||= [];
   for (const item of request.items) {
     const events = [];
+    const attempt = (item.timeline || []).findLast(
+      (event) => event.assignmentAttempt,
+    )?.assignmentAttempt;
+    if (
+      item.status === "PENDIENTE_EXCEPCION" &&
+      !item.assigneeId &&
+      attempt &&
+      attempt.kind !== "HISTORICO_CONSERVADO"
+    )
+      events.push({
+        type: "SIN_CANDIDATO",
+        recipientUserId: request.ownerUserId,
+        occurrenceId: attempt.id,
+      });
     if (item.assigneeId) {
       const user = state.users.find((entry) =>
         entry.accounts?.some(
@@ -24,7 +38,7 @@ export function enqueueWorkflowNotifications(state, request, at) {
         recipientUserId: request.ownerUserId,
       });
     for (const event of events) {
-      const key = `${event.type}:${item.id}:${event.recipientUserId}`;
+      const key = `${event.type}:${item.id}:${event.recipientUserId}${event.occurrenceId ? `:${event.occurrenceId}` : ""}`;
       if (state.outbox.some((entry) => entry.key === key)) continue;
       state.outbox.push({
         id: `AVISO-${state.outbox.length + 1}`,

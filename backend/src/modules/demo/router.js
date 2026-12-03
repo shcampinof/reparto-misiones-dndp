@@ -1,11 +1,12 @@
 import { Router } from "express";
-import { asyncHandler } from "../../shared/errors.js";
+import { AppError, asyncHandler } from "../../shared/errors.js";
 import { assertCapability, CAPABILITIES } from "../core/auth/capabilities.js";
 
 export function createDemoRouter({
   authMiddleware,
   demoService,
   catalogService,
+  demoEnabled = true,
 }) {
   const router = Router();
   const route = (method, path, handler) =>
@@ -72,9 +73,11 @@ export function createDemoRouter({
     res.attachment(document.name);
     res.send(Buffer.from(document.contentBase64, "base64"));
   });
-  route("post", "/reset", async (req, res) =>
-    res.json(await demoService.reset(req.auth)),
-  );
+  route("post", "/reset", async (req, res) => {
+    if (!demoEnabled)
+      throw new AppError(404, "ROUTE_NOT_FOUND", "Ruta no encontrada");
+    res.json(await demoService.reset(req.auth));
+  });
   route("post", "/victimas/items/:id/continuacion", async (req, res) =>
     res.status(201).json({
       request: await demoService.requestVictimsFollowUp(
@@ -183,6 +186,7 @@ export function createDemoRouter({
       request: await demoService.assignInvestigationItem(
         req.auth,
         req.params.id,
+        req.body || {},
       ),
     }),
   );

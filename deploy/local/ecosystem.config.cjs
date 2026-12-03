@@ -18,15 +18,8 @@ module.exports = {
       kill_timeout: 10000,
       watch: false,
       env: {
-        NODE_ENV: "development",
-        HOST: "127.0.0.1",
-        PORT: "4000",
-        CORS_ORIGINS:
-          "http://localhost:4000,http://127.0.0.1:4000,http://localhost:5173,http://127.0.0.1:5173",
-        STATIC_DIR: path.join(root, "frontend", "dist"),
-        ENABLE_DEMO_ACCOUNTS: "true",
-        STORAGE_DRIVER: "sqlite",
-        DEMO_RESET_ON_START: "false",
+        // Ports, authentication and Oracle come from the same private file.
+        SIGIP_ENV_FILE: process.env.SIGIP_ENV_FILE || path.join(root, ".env"),
       },
     },
   ],

@@ -4,10 +4,14 @@ import LoginPage from "./pages/LoginPage";
 import PortalPage from "./pages/PortalPage";
 
 function ProtectedPortal() {
-  const { token, loadingProfile } = useAuth();
+  const { token, profile, loadingProfile } = useAuth();
   if (loadingProfile)
     return <div className="screen-loader">Preparando el sistema...</div>;
-  return token ? <PortalPage /> : <Navigate to="/" replace />;
+  return token && profile ? (
+    <PortalPage key={profile.accountId || profile.role} />
+  ) : (
+    <Navigate to="/" replace />
+  );
 }
 
 export default function App() {

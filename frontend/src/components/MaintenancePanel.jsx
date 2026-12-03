@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { apiWorkspace } from "../api.js";
 
-export function MaintenancePanel({ token }) {
+export function MaintenancePanel({ token, defaultOpen = false }) {
   const [data, setData] = useState(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -13,35 +13,46 @@ export function MaintenancePanel({ token }) {
     refresh().catch((e) => setError(e.message));
   }, [refresh]);
   return (
-    <details className="maintenance-panel">
+    <details className="maintenance-panel" open={defaultOpen}>
       <summary>Estado del sistema</summary>
       {error && <p role="alert">{error}</p>}
       {data && (
         <>
           <dl>
-            <dt>Persistencia</dt>
-            <dd>{data.storage}</dd>
-            <dt>Análisis antimalware</dt>
-            <dd>
-              {data.scanner === "CONFIGURADO"
-                ? "Conexión configurada; se verifica en cada carga"
-                : "Sin antivirus; validación básica de PDF"}
-            </dd>
-            <dt>Última copia verificada</dt>
-            <dd>
-              {data.backups.lastSuccessAt
-                ? new Date(data.backups.lastSuccessAt).toLocaleString("es-CO", {
-                    timeZone: "America/Bogota",
-                  })
-                : "Sin copia registrada"}
-            </dd>
-            <dt>Resultado de las copias</dt>
-            <dd>
-              {data.backups.failureCode ||
-                (data.backups.configured
-                  ? "Destino configurado"
-                  : "Destino pendiente de configuración")}
-            </dd>
+            <div>
+              <dt>Persistencia</dt>
+              <dd>{data.storage}</dd>
+            </div>
+            <div>
+              <dt>Análisis antimalware</dt>
+              <dd>
+                {data.scanner === "CONFIGURADO"
+                  ? "Conexión configurada; se verifica en cada carga"
+                  : "Sin antivirus; validación básica de PDF"}
+              </dd>
+            </div>
+            <div>
+              <dt>Última copia verificada</dt>
+              <dd>
+                {data.backups.lastSuccessAt
+                  ? new Date(data.backups.lastSuccessAt).toLocaleString(
+                      "es-CO",
+                      {
+                        timeZone: "America/Bogota",
+                      },
+                    )
+                  : "Sin copia registrada"}
+              </dd>
+            </div>
+            <div>
+              <dt>Resultado de las copias</dt>
+              <dd>
+                {data.backups.failureCode ||
+                  (data.backups.configured
+                    ? "Destino configurado"
+                    : "Destino pendiente de configuración")}
+              </dd>
+            </div>
           </dl>
           <p>
             Las copias deben conservarse en un destino duradero. Una copia en el

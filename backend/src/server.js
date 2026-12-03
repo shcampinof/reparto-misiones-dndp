@@ -4,10 +4,11 @@ import {
   createSeedFactory,
   configureRuntimeState,
 } from "./app/create-app.js";
-import { OracleRepository } from "./infrastructure/persistence/oracle/repository.js";
+import { RelationalRuntimeRepository } from "./infrastructure/persistence/oracle/relational/runtime-repository.js";
 import { createConfig } from "./config/index.js";
 import { loadEnvFile } from "./config/load-env.js";
 import { createLogger } from "./shared/logger.js";
+import { createHttpServer } from "./app/http-server.js";
 
 if (process.env.SIGIP_ENV_FILE)
   loadEnvFile(path.resolve(process.env.SIGIP_ENV_FILE));
@@ -21,16 +22,25 @@ async function main() {
   const logger = createLogger({ level: config.logLevel });
   const repository =
     config.storage.driver === "oracle"
-      ? await OracleRepository.open(
+      ? await RelationalRuntimeRepository.open(
           config.oracle,
           createSeedFactory(config),
           (state) => configureRuntimeState(state, config),
         )
       : undefined;
-  const app = createApp({ config, logger, repository });
-  app.locals.backups.start();
-
-  const server = app.listen(config.port, config.host, () => {
+  let app, server;
+  try {
+    app = createApp({ config, logger, repository });
+    await app.locals.identityRepository?.check();
+    server = createHttpServer(app, config);
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(config.port, config.host, () => {
+        server.off("error", reject);
+        resolve();
+      });
+    });
+    app.locals.backups.start();
     logger.info(
       {
         service: config.serviceName,
@@ -38,13 +48,19 @@ async function main() {
         environment: config.environment,
         host: config.host,
         port: config.port,
+        protocol: config.tls.keyPath ? "https" : "http",
+        authentication: config.auth.provider,
         demoAccounts: config.auth.demoEnabled,
         demoResetOnStart: config.demoResetOnStart,
         ephemeralJwtSecret: config.auth.ephemeralJwtSecret,
       },
       "service_started",
     );
-  });
+  } catch (error) {
+    app?.locals.backups.stop();
+    await repository?.close?.();
+    throw error;
+  }
 
   function shutdown(signal) {
     app.locals.backups.stop();

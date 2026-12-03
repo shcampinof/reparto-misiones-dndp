@@ -1,0 +1,10 @@
+# TLS directo en Node. Ejecutar junto con compose.yaml, nunca detras de otro TLS.
+services:
+  sigip:
+    environment:
+      HTTPS_KEY_PATH: /run/tls/key.pem
+      HTTPS_CERT_PATH: /run/tls/cert.pem
+      TRUST_PROXY: ""
+    volumes:
+      - ${HTTPS_KEY_PATH:?Falta la ruta privada de la llave}:/run/tls/key.pem:ro
+      - ${HTTPS_CERT_PATH:?Falta la ruta del certificado}:/run/tls/cert.pem:ro

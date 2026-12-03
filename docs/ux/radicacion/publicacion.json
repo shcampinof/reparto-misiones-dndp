@@ -1,0 +1,36 @@
+{
+  "status": "deployed",
+  "frontendCommit": "91f618e9e716e96d7568f1752afcda9e3be84488",
+  "baseUxCommit": "602a4ff",
+  "branch": "codex/ux-radicacion",
+  "url": "http://172.31.76.190",
+  "publishedAtUTC": "2026-12-02T13:47:35.037271+00:00",
+  "gitPushStatus": "blocked_missing_github_credentials",
+  "persistence": "oracle-transactional",
+  "apiRestarted": false,
+  "apiProcessUnchanged": true,
+  "resourcesVerified": [
+    "/assets/logo-defensoria-CTvuGGEE.png",
+    "/assets/index-D2P8EVpW.js",
+    "/assets/index-CQMB61nJ.css"
+  ],
+  "buildHashes": {
+    "index.html": "cbec95ead9e15523176d8d948bfa5f5dfbe1576f580d69212fd1c8f8b2b4e236",
+    "assets/logo-defensoria-CTvuGGEE.png": "3ce25a4c8f0444e8daa09a326593e66501d5c84ced23fb34e6e6ab06262c12c1",
+    "assets/index-CQMB61nJ.css": "16836c04e2cf5066d15623f1420730c40a4d6228f5b40c9ff40833a5c086c7db",
+    "assets/index-D2P8EVpW.js": "3eb46b52d4b20873b83a2ee038e274372939f58539ca34a1ef1502413c202ff0"
+  },
+  "browserVerification": {
+    "profiles": 5,
+    "viewports": 10,
+    "pageErrors": 0,
+    "horizontalOverflows": 0,
+    "domainWrites": 0
+  },
+  "tests": {
+    "browser": 50,
+    "persistentBrowser": 11,
+    "compiledHttp": 9
+  },
+  "rollbackAvailable": true
+}

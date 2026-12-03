@@ -13,6 +13,14 @@ import { AppError } from "../../shared/errors.js";
 import { assignInvestigation } from "../assignment/strategies/investigation.js";
 import { assignVictims } from "../assignment/strategies/victims.js";
 import {
+  attemptsFor,
+  eligibilityFingerprint,
+  preservePreviousExplanation,
+  recordAssignmentAttempt,
+  initialCandidateQueue,
+  sameEligibilityOutcome,
+} from "../assignment/attempts.js";
+import {
   CAPABILITIES,
   assertCapability,
   hasCapability,
@@ -23,6 +31,7 @@ import { publishedServices } from "../core/catalogs/service.js";
 import { investigationSupervision } from "../reporting/investigation.js";
 import { OPERATION_CONTRACTS } from "../core/operations/contracts.js";
 import { createInvestigationAdjustments } from "../investigacion/adjustments.js";
+import { resolveExtensionOnDelivery } from "../investigacion/extension-delivery.js";
 import { enqueueWorkflowNotifications } from "../core/notifications/outbox.js";
 import { investigationExport } from "../reporting/investigation-export.js";
 import {
@@ -129,6 +138,9 @@ export function createDemoService({
       ),
       supervision: investigationSupervision({ state, auth, requests }),
       requests,
+      assignmentQueue: requests.flatMap((request) =>
+        request.items.map((item) => item.assignmentQueue).filter(Boolean),
+      ),
       dashboards: {
         INVESTIGACION: dashboard(requests, "INVESTIGACION"),
         VICTIMAS: dashboard(requests, "VICTIMAS"),
@@ -229,7 +241,7 @@ export function createDemoService({
         requestSubmissionVersion({ request, version: 1, at, actor: auth.sub }),
       ];
       for (const item of request.items) {
-        attemptInvestigationAssignment(state, item, at);
+        attemptInvestigationAssignment(state, item, at, { actor: auth.sub });
       }
       state.requests.unshift(request);
       recordIntake(state, auth, payload, request);
@@ -238,21 +250,136 @@ export function createDemoService({
     });
   }
 
-  function assignInvestigationItem(auth, itemId) {
-    return repository.transaction((state) => {
-      const { request, item } = findItem(state, itemId, "INVESTIGACION");
-      assertCapability(auth, CAPABILITIES.REINTENTAR_REPARTO_EXCEPCION, {
-        area: request.area,
-        ownerUserId: request.ownerUserId,
-        assigneeId: item.assigneeId,
-        region: item.region,
-      });
-      assertState(item, ["PENDIENTE_EXCEPCION"]);
-      const at = clock();
-      attemptInvestigationAssignment(state, item, at);
-      enqueueWorkflowNotifications(state, request, clock());
-      return presentRequestForAuth(state, request, auth);
+  function assignInvestigationItem(auth, itemId, payload = {}) {
+    const context = createAdjustmentContext({
+      repository,
+      clock,
+      findItem,
+      area: "INVESTIGACION",
+      present: (state, request, actor) => {
+        const item = request.items.find((entry) => entry.id === itemId);
+        assertCapability(actor, CAPABILITIES.CONSULTAR_SOLICITUDES, {
+          area: request.area,
+          region: item.region,
+          ownerUserId: request.ownerUserId,
+          assigneeId: item.assigneeId,
+        });
+        enqueueWorkflowNotifications(state, request, clock());
+        return presentRequestForAuth(state, request, actor);
+      },
     });
+    return context.execute(
+      auth,
+      itemId,
+      CAPABILITIES.REINTENTAR_REPARTO_EXCEPCION,
+      payload,
+      ({ state, request, item, at }) => {
+        if (
+          Object.keys(payload).some(
+            (key) =>
+              !["submissionId", "reason", "supportReference"].includes(key),
+          )
+        )
+          throw new AppError(
+            400,
+            "CLIENT_ASSIGNMENT_INPUT_FORBIDDEN",
+            "El servidor calcula el profesional y la elegibilidad",
+          );
+        assertState(item, ["PENDIENTE_EXCEPCION"]);
+        if (
+          item.assigneeId ||
+          item.assignment?.selectedId ||
+          item.timeline.some((event) => event.to === "ASIGNADA")
+        )
+          throw new AppError(
+            409,
+            "INITIAL_ASSIGNMENT_RETRY_ONLY",
+            "Un cambio de ejecutor requiere la autorización de reasignación",
+          );
+        const service = serviceFromState(
+          state,
+          "INVESTIGACION",
+          item.service,
+          at,
+        );
+        const sameSpecialties = (a, b) =>
+          JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+        if (
+          service.version !== item.serviceVersion ||
+          !sameSpecialties(service.specialtyIds, item.specialtyIds)
+        )
+          throw new AppError(
+            409,
+            "SERVICE_REVALIDATION_REQUIRED",
+            "La versión y requisitos del servicio requieren revisión antes del reparto",
+          );
+        requireReference(
+          state,
+          "regions",
+          item.region,
+          request.area,
+          at,
+          "Cobertura no vigente",
+        );
+        for (const id of item.specialtyIds)
+          requireReference(
+            state,
+            "specialties",
+            id,
+            request.area,
+            at,
+            "Especialidad no vigente",
+          );
+        const previous = attemptsFor(item).at(-1);
+        if (!previous?.eligibilityHash) {
+          const comparison = sameEligibilityOutcome(
+            item.assignment,
+            assignInvestigation({
+              professionals: professionalsWithLoad(state),
+              specialtyIds: item.specialtyIds,
+              region: item.region,
+              serviceId: item.service,
+              now: at,
+            }),
+          );
+          if (comparison === null)
+            throw new AppError(
+              409,
+              "ELIGIBILITY_BASELINE_REQUIRED",
+              "Falta evidencia anterior para contrastar la elegibilidad; requiere revisión",
+            );
+          if (comparison)
+            throw new AppError(
+              409,
+              "ELIGIBILITY_UNCHANGED",
+              "No hay un cambio de elegibilidad verificable frente a la explicación histórica",
+            );
+        }
+        if (
+          previous?.eligibilityHash ===
+          eligibilityFingerprint(state, item, request.area)
+        )
+          throw new AppError(
+            409,
+            "ELIGIBILITY_UNCHANGED",
+            "No hay un cambio de elegibilidad que justifique otro cálculo",
+          );
+        const reason = context.required(
+          payload.reason,
+          "Motivo del nuevo cálculo",
+        );
+        const supportReference = context.required(
+          payload.supportReference,
+          "Referencia del cambio legítimo",
+        );
+        attemptInvestigationAssignment(state, item, at, {
+          actor: auth.sub,
+          kind: "REINTENTO",
+          reason,
+          supportReference,
+        });
+      },
+    );
   }
 
   function startInvestigation(auth, itemId) {
@@ -293,13 +420,13 @@ export function createDemoService({
       "INVESTIGACION",
       CAPABILITIES.EJECUTAR_ITEM_INVESTIGACION,
       ["EN_EJECUCION"],
-      (item, at) => {
+      (item, at, { state, request }) => {
         const delivery = normalizeDelivery(payload, "reference", {
           allowIris: true,
           maxFileBytes: filePolicy.maxFileBytes,
         });
         const { reference } = delivery;
-        addProductVersion(item, {
+        const product = addProductVersion(item, {
           type: "INFORME_INVESTIGACION",
           ...delivery,
           reference,
@@ -314,6 +441,16 @@ export function createDemoService({
           "Informe entregado; pendiente de aprobación PAG",
           at,
         );
+        for (const extension of item.termExtensions || [])
+          resolveExtensionOnDelivery({
+            state,
+            request,
+            item,
+            extension,
+            product,
+            actor: auth.sub,
+            at,
+          });
       },
       payload,
     );
@@ -539,6 +676,7 @@ export function createDemoService({
         "Aprobación previa PAG Víctimas",
         at,
       );
+      preservePreviousExplanation(item, at, auth.sub);
       const assignment = assignVictims({
         professionals: professionalsWithLoad(state),
         continuationAssigneeId: item.continuationAssigneeId || null,
@@ -576,6 +714,7 @@ export function createDemoService({
           at,
         );
       }
+      recordAssignmentAttempt(state, item, "VICTIMAS", at, { actor: auth.sub });
       enqueueWorkflowNotifications(state, request, clock());
       return presentRequestForAuth(state, request, auth);
     });
@@ -1153,7 +1292,7 @@ export function createDemoService({
         return presentRequestForAuth(state, request, auth);
       }
       assertState(item, states);
-      mutate(item, clock());
+      mutate(item, clock(), { state, request });
       if (submissionId) {
         item.confirmedSubmissions ||= [];
         item.confirmedSubmissions.push({
@@ -1347,7 +1486,8 @@ function professionalsWithLoad(state) {
   }));
 }
 
-function attemptInvestigationAssignment(state, item, at) {
+function attemptInvestigationAssignment(state, item, at, attempt = {}) {
+  preservePreviousExplanation(item, at, attempt.actor || "motor-reparto");
   const assignment = assignInvestigation({
     professionals: professionalsWithLoad(state),
     serviceId: item.service,
@@ -1372,6 +1512,7 @@ function attemptInvestigationAssignment(state, item, at) {
       assignment.selectedReason,
       at,
     );
+    recordAssignmentAttempt(state, item, "INVESTIGACION", at, attempt);
     return;
   }
   item.assigneeId = assignment.selectedId;
@@ -1407,6 +1548,7 @@ function attemptInvestigationAssignment(state, item, at) {
   item.exception = null;
   recordAssignmentInstant(state, assignment.selectedId, at);
   transition(item, "ASIGNADA", "motor-reparto", assignment.selectedReason, at);
+  recordAssignmentAttempt(state, item, "INVESTIGACION", at, attempt);
 }
 
 function requesterSnapshot(state, auth) {
@@ -1482,6 +1624,7 @@ function presentRequest(state, request) {
           : null;
       return {
         ...structuredClone(item),
+        assignmentAttempts: attemptsFor(item),
         ...(request.area === "VICTIMAS"
           ? {
               assignedDiscipline:
@@ -1555,6 +1698,8 @@ function presentRequestForAuth(state, request, auth) {
     aggregateCounts: aggregateRequestCounts(request.items),
     items: visibleItems,
   });
+  for (const item of presented.items)
+    item.assignmentQueue = initialCandidateQueue(request, item, auth);
   if (request.area === "VICTIMAS") {
     for (const item of presented.items) {
       if (!canReadVictimsProduct(auth, request, item)) {

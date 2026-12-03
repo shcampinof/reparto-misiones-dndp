@@ -66,6 +66,34 @@ export function createAuthService({ config, users }) {
   }
 
   function getProfile(auth) {
+    if (config.auth.provider === "entra") {
+      const {
+        fullName,
+        document,
+        role,
+        roleLabel,
+        email,
+        initials,
+        area,
+        region,
+        executorId,
+        grants,
+        accountId,
+      } = auth;
+      return {
+        fullName,
+        document,
+        role,
+        roleLabel,
+        email,
+        initials,
+        area,
+        region,
+        executorId,
+        grants,
+        accountId,
+      };
+    }
     const user = users.find((item) => item.id === auth.sub);
     const account = user?.accounts.find((item) => item.id === auth.accountId);
     if (!user || !account)

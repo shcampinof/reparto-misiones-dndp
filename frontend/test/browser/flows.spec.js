@@ -13,6 +13,12 @@ async function chooseProfile(page, { area = "INVESTIGACION", userId }) {
   await page.getByRole("button", { name: "Ingresar al portal" }).click();
   await expect(page).toHaveURL(/\/portal$/);
   await expect(page.getByText("Solicitudes y encargos")).toBeVisible();
+  if (["demo-defensor", "demo-rjv"].includes(userId))
+    await page.locator(".intake-entry:visible > summary").click();
+  if (userId === "demo-admin")
+    await page
+      .getByText("Restablecer datos iniciales", { exact: true })
+      .click();
 }
 
 async function logout(page) {
@@ -33,7 +39,7 @@ async function resetPresentation(page) {
 }
 
 function requestCard(page, externalId) {
-  return page.locator(".request-card").filter({ hasText: externalId });
+  return page.locator(".request-card:visible").filter({ hasText: externalId });
 }
 
 async function submitInvestigation(page, spoa, configureServices) {
@@ -118,6 +124,10 @@ test("Víctimas confirma el envío y permite registrar otra solicitud con archiv
   await page.getByLabel("Núcleo familiar").fill("Núcleo C");
   await page.getByLabel("Teléfono", { exact: true }).fill("3000000003");
   await page.getByRole("button", { name: "Siguiente" }).click();
+  await page
+    .getByRole("group", { name: "Cómo aportar documento 1", exact: true })
+    .getByRole("button", { name: "Enlace de SharePoint", exact: true })
+    .click();
   await page
     .getByLabel("URL de SharePoint documental 1")
     .fill("https://entidad.sharepoint.com/documentos/F163.pdf");
@@ -815,6 +825,7 @@ test("Investigación completa reparto, ejecución y aprobación PAG", async ({
 
   await logout(page);
   await chooseProfile(page, { userId: "demo-gestor-regional-investigacion" });
+  await page.getByText("Seguimiento operativo", { exact: true }).click();
   const reportedProblem = page
     .locator(".role-problem-list article")
     .filter({ hasText: "ANEXO-INV-E2E-98" });
@@ -828,6 +839,7 @@ test("PAG ve supervisión central, filtra personal y el Defensor Regional conser
   page,
 }) => {
   await chooseProfile(page, { userId: "demo-pag-investigacion" });
+  await page.getByText("Supervisión y cobertura", { exact: true }).click();
   const panel = page.getByRole("region", {
     name: "Supervisión de Investigación",
   });
@@ -857,6 +869,7 @@ test("PAG ve supervisión central, filtra personal y el Defensor Regional conser
   });
   await logout(page);
   await chooseProfile(page, { userId: "demo-defensor-regional" });
+  await page.getByText("Supervisión y cobertura", { exact: true }).click();
   await expect(panel).toContainText("Territorio autorizado: Bogotá");
   await expect(panel).not.toContainText("Ana Villalba");
   await expect(
@@ -877,9 +890,7 @@ test("el catálogo compacto conserva detalles y búsqueda sin desplegar todos lo
 }) => {
   await chooseProfile(page, { userId: "demo-defensor" });
   const catalog = page.locator(".service-catalog");
-  await catalog
-    .getByText("Consultar alcance, requisitos y producto", { exact: true })
-    .click();
+  await catalog.locator(":scope > summary").click();
   await expect(catalog.locator(".catalog-service-detail")).toHaveCount(19);
   await expect(catalog.locator(".catalog-service-detail[open]")).toHaveCount(0);
   await catalog.getByLabel("Buscar en el catálogo").fill("ingenieria");
@@ -923,7 +934,10 @@ test("el administrador conserva consulta y restablecimiento sin acciones operati
   await expectNoInternalPresentationText(page);
   await page.getByRole("button", { name: "Víctimas" }).click();
   await expect(
-    page.getByText("Solicitud pericial", { exact: true }).first(),
+    page
+      .locator(".request-card:visible")
+      .getByText("Solicitud pericial", { exact: true })
+      .first(),
   ).toBeVisible();
 });
 
@@ -968,9 +982,7 @@ test("una solicitud conserva varios ítems y el catálogo separa servicio de esp
   await expect(card).toContainText("Verificación investigativa en terreno");
   await expect(card).toContainText("Análisis técnico balístico");
 
-  await page
-    .getByText("Consultar alcance, requisitos y producto", { exact: true })
-    .click();
+  await page.locator(".service-catalog > summary").click();
   await page
     .locator(".service-catalog")
     .getByText("Verificación investigativa en terreno", { exact: true })
@@ -1006,9 +1018,7 @@ test("el recorrido principal permanece utilizable en viewport móvil", async ({
   await expect(
     page.getByRole("textbox", { name: "Rol", exact: true }),
   ).toHaveValue("Defensor/a solicitante");
-  await expect(
-    page.getByText("Consultar alcance, requisitos y producto", { exact: true }),
-  ).toBeVisible();
+  await expect(page.locator(".service-catalog > summary")).toBeVisible();
 
   const overflow = await page.evaluate(
     () =>
@@ -1059,14 +1069,16 @@ test("el asistente de corrección de Víctimas funciona en viewport móvil", asy
   await dialog
     .getByLabel("Hechos corregidos")
     .fill("Hechos precisados desde el asistente móvil.");
-  let discardedChangesWarning = "";
-  page.once("dialog", async (confirmation) => {
-    discardedChangesWarning = confirmation.message();
-    await confirmation.dismiss();
-  });
   await dialog.getByRole("button", { name: "Cerrar" }).click();
-  expect(discardedChangesWarning).toMatch(/cambios sin guardar/i);
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  const correctionOpener = requestCard(page, externalId).getByRole("button", {
+    name: "Abrir asistente de corrección",
+  });
+  await expect(correctionOpener).toBeFocused();
+  await correctionOpener.click();
+  await expect(dialog.getByLabel("Hechos corregidos")).toHaveValue(
+    "Hechos precisados desde el asistente móvil.",
+  );
   await dialog.getByRole("button", { name: "Siguiente" }).click();
   await dialog.getByLabel("Teléfono").first().fill("3000000088");
   await dialog
@@ -1109,9 +1121,7 @@ test("el catálogo resulta visible por alcance sin exponer acciones o textos int
 
   for (const profile of profiles) {
     await chooseProfile(page, profile);
-    await page
-      .getByText("Consultar alcance, requisitos y producto", { exact: true })
-      .click();
+    await page.locator(".service-catalog > summary").click();
     await page.locator(".catalog-service-detail > summary").first().click();
     await expect(
       page.getByText("Servicios o actividades incluidas").first(),
@@ -1149,6 +1159,7 @@ test("los perfiles adicionales recorren bandejas conservadoras sin acciones oper
   ];
   for (const [userId, heading] of profiles) {
     await chooseProfile(page, { userId });
+    await page.getByText("Seguimiento operativo", { exact: true }).click();
     await expect(page.getByRole("heading", { name: heading })).toBeVisible();
     await expect(
       page.getByRole("button", {
@@ -1307,6 +1318,7 @@ test("control y Excel respetan filtros y la bandeja ofrece constancia de asignac
   page,
 }) => {
   await chooseProfile(page, { userId: "demo-pag-investigacion" });
+  await page.getByText("Control y exportación", { exact: true }).click();
   const control = page.locator(".investigation-control");
   await control.getByLabel("Regional del control").selectOption("ANTIOQUIA");
   const rows = control.getByRole("row");

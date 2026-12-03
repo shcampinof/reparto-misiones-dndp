@@ -1,0 +1,407 @@
+[
+  {
+    "key": "investigacion-paso-1",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 845,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-1",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 845,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-1",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1118,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-2",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 691,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-2",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 691,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-2",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1010,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-3",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 698,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-3",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 698,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-3",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 979,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-4",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 1322,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-4",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 1322,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-4",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1768,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-5",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 989,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-5",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 989,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-paso-5",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1509,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-error",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 1105,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-error",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 1105,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "investigacion-error",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1675,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-1",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 536,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-1",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 536,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-1",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 730,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-2",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 1026,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-2",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 1026,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-2",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1514,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-3",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 2349,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-3",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 2349,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-3",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 3664,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-4",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 1005,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-4",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 1005,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-4",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1336,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-5",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 1016,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-5",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 1016,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-paso-5",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1625,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-error",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 1133,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-error",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 1133,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "victimas-error",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 1791,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-1",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 846,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-1",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 722,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-1",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 844,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-2",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 846,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-2",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 722,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-2",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 844,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-3",
+    "viewport": "amplio",
+    "width": 1440,
+    "height": 900,
+    "formHeight": 846,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-3",
+    "viewport": "portatil",
+    "width": 1366,
+    "height": 768,
+    "formHeight": 722,
+    "overflow": false,
+    "errors": []
+  },
+  {
+    "key": "correccion-paso-3",
+    "viewport": "movil",
+    "width": 390,
+    "height": 844,
+    "formHeight": 844,
+    "overflow": false,
+    "errors": []
+  }
+]

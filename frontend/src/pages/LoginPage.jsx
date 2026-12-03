@@ -11,7 +11,16 @@ const AREA_LABELS = {
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { token, loginDemo } = useAuth();
+  const {
+    token,
+    profile,
+    loadingProfile,
+    institutional,
+    loginDemo,
+    loginInstitutional,
+    authError,
+    logout,
+  } = useAuth();
   const [area, setArea] = useState("INVESTIGACION");
   const [accounts, setAccounts] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState("");
@@ -19,14 +28,15 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (token) navigate("/portal", { replace: true });
-  }, [token, navigate]);
+    if (token && profile) navigate("/portal", { replace: true });
+  }, [token, profile, navigate]);
 
   useEffect(() => {
+    if (institutional) return;
     apiDemoAccounts()
       .then((data) => setAccounts(data.accounts || []))
       .catch((requestError) => setError(requestError.message));
-  }, []);
+  }, [institutional]);
 
   const visible = useMemo(
     () =>
@@ -45,10 +55,14 @@ export default function LoginPage() {
   }, [visible]);
 
   async function enter() {
-    if (!selectedUserId) return;
+    if (!institutional && !selectedUserId) return;
     setBusy(true);
     setError("");
     try {
+      if (institutional) {
+        await loginInstitutional();
+        return;
+      }
       await loginDemo(selectedUserId);
       navigate("/portal");
     } catch (requestError) {
@@ -86,30 +100,32 @@ export default function LoginPage() {
             <p>Gestión investigativa y pericial de la Defensoría del Pueblo</p>
           </div>
 
-          <div
-            className="area-tabs"
-            role="tablist"
-            aria-label="Seleccione el área de trabajo"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={area === "INVESTIGACION"}
-              className={area === "INVESTIGACION" ? "active" : ""}
-              onClick={() => selectArea("INVESTIGACION")}
+          {!institutional && (
+            <div
+              className="area-tabs"
+              role="tablist"
+              aria-label="Seleccione el área de trabajo"
             >
-              Investigación
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={area === "VICTIMAS"}
-              className={area === "VICTIMAS" ? "active" : ""}
-              onClick={() => selectArea("VICTIMAS")}
-            >
-              Víctimas
-            </button>
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={area === "INVESTIGACION"}
+                className={area === "INVESTIGACION" ? "active" : ""}
+                onClick={() => selectArea("INVESTIGACION")}
+              >
+                Investigación
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={area === "VICTIMAS"}
+                className={area === "VICTIMAS" ? "active" : ""}
+                onClick={() => selectArea("VICTIMAS")}
+              >
+                Víctimas
+              </button>
+            </div>
+          )}
 
           <form
             className="demo-access-form"
@@ -118,43 +134,64 @@ export default function LoginPage() {
               enter();
             }}
           >
-            <label htmlFor="demo-role">Perfil de acceso</label>
-            <select
-              id="demo-role"
-              value={selectedUserId}
-              onChange={(event) => setSelectedUserId(event.target.value)}
-              disabled={!visible.length || busy}
-              required
-            >
-              {!visible.length && <option value="">Cargando roles...</option>}
-              {visible.map((account) => (
-                <option key={account.userId} value={account.userId}>
-                  {account.roleLabel} ({account.fullName})
-                </option>
-              ))}
-            </select>
-            <p className="field-help">
-              Seleccione el perfil con el que desea ingresar a{" "}
-              {AREA_LABELS[area]}.
-            </p>
+            {!institutional && (
+              <>
+                <label htmlFor="demo-role">Perfil de acceso</label>
+                <select
+                  id="demo-role"
+                  value={selectedUserId}
+                  onChange={(event) => setSelectedUserId(event.target.value)}
+                  disabled={!visible.length || busy}
+                  required
+                >
+                  {!visible.length && (
+                    <option value="">Cargando roles...</option>
+                  )}
+                  {visible.map((account) => (
+                    <option key={account.userId} value={account.userId}>
+                      {account.roleLabel} ({account.fullName})
+                    </option>
+                  ))}
+                </select>
+                <p className="field-help">
+                  Seleccione el perfil con el que desea ingresar a{" "}
+                  {AREA_LABELS[area]}.
+                </p>
+              </>
+            )}
 
-            {error && (
+            {(error || authError) && (
               <p className="form-error" role="alert">
-                {error}
+                {error || authError}
               </p>
             )}
 
             <button
               className="primary-demo login-submit"
               type="submit"
-              disabled={!selectedUserId || busy}
+              disabled={
+                (!institutional && !selectedUserId) || busy || loadingProfile
+              }
             >
-              {busy ? "Ingresando..." : "Ingresar al portal"}
+              {busy || loadingProfile
+                ? "Ingresando..."
+                : institutional
+                  ? "Ingresar con cuenta institucional"
+                  : "Ingresar al portal"}
             </button>
           </form>
 
           <aside className="demo-access-note">
-            <p>Las opciones disponibles corresponden al perfil seleccionado.</p>
+            <p>
+              {institutional
+                ? "Use su cuenta institucional. El acceso depende de los permisos asignados en SIGIP."
+                : "Las opciones disponibles corresponden al perfil seleccionado."}
+            </p>
+            {institutional && authError && (
+              <button type="button" onClick={logout}>
+                Cambiar de cuenta
+              </button>
+            )}
           </aside>
         </section>
       </main>

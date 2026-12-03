@@ -190,7 +190,10 @@ export function encodeState(state) {
     }
     for (const [i, item] of (request.items || []).entries()) {
       const assignmentId = item.assignment
-        ? id(item.id, item.assignment.createdAt || "actual")
+        ? id(
+            item.id,
+            item.assignment.attemptId || item.assignment.createdAt || "actual",
+          )
         : null;
       add(
         "SIGIP_ITEM_SOLICITUD",

@@ -193,3 +193,30 @@ SIGIP_ORACLE_RETRY_LIVE=true SIGIP_ORACLE_RETRY_ENV_FILE=/ruta/privada/retry-tes
 ```
 
 La suite preparada comprueba ausencia de candidato, permisos, cambio de elegibilidad en fixtures, fallo después de SQL con rollback, bloqueo entre dos sesiones, lectura confirmada desde otro pool, clave idempotente y ausencia de doble asignación. Usa concesión sintética para probar el contrato de capacidad: **no ratifica al autorizador institucional**. Antes de cualquier habilitación operativa deben completarse esa validación y la decisión del área; no hay pasos manuales autorizados sobre el servicio compartido en esta entrega.
+
+## v0.4 — AAJ-PXX en Linux de pruebas
+
+**Fecha** 3 de diciembre de 2026. **Base Git** `68dcb96`, rama `codex/oracle-linux-development`. **Versión del servicio** `oracle-relacional-003-aaj-v2-control-pruebas`. Oracle responde como `oracle-transactional`. Los cambios del núcleo y del portal se aplicaron en la copia Linux de pruebas, con respaldo y reversión del código, la configuración y el frontend. El esquema relacional utilizado sigue siendo el de la versión anterior. La política de prueba queda versionada como `AAJ-BORRADOR-2026-12-02-v2`.
+
+El borrador del 2 de diciembre y la decisión de probar un circuito común guían las nuevas misiones. Los ítems conservan la política que recibieron al radicarse. Las dos primeras misiones de prueba conservan la revisión v1. La tabla diferencia las verificaciones efectuadas sobre Oracle de las decisiones institucionales que requieren seguimiento. [Lógica AAJ-PXX](41_LOGICA_NEGOCIO_AAJ_PXX_2026_12.md) y [trazabilidad](42_TRAZABILIDAD_Y_HU_AAJ_PXX_2026_12.md).
+
+| Incremento del chat «Revisar estado y avanzar MVP SIGIP-DP» | Aplicación al procedimiento nuevo |
+| --- | --- |
+| 0. Línea base | Verificados la rama, la versión desplegada y el motor activo. Los hallazgos anteriores se conservan como antecedentes. |
+| 1. Prórroga pendiente al entregar | Aplicado al núcleo AAJ-PXX en ambos perfiles. La entrega deja constancia de terminación de la petición pendiente y conserva el vencimiento. Confirmado en `MT2026-00005`. |
+| 2. Cola sin candidato | §1.4.30. El PAG regional registra la respuesta, motivo, alternativas y constancia oficial. Confirmado en `MT2026-00004`, sin asignación. El recálculo tras cambios de elegibilidad, la remisión regional y la designación siguen sujetos a autorización y conservación del historial de intentos. |
+| 3. Brechas residuales de Oracle | Se reutilizó el repositorio transaccional y el esquema 003 para las operaciones nuevas. Las misiones `MT2026-00001` y `MT2026-00002` verificaron Investigación penal y peritaje civil con numeración común, documentos, revisión y cierre. La compatibilidad de la clave interna con el límite de Oracle se corrigió en el código. |
+| 4. Identidad institucional | La rama base ya trae Entra y vinculación de identidad con funcionarios. El despliegue sigue validado con perfiles sintéticos. La activación y las pruebas con el proveedor y roles institucionales requieren configuración del entorno y usuarios habilitados. |
+| 5. Reserva y documentos | Se reutiliza el control de roles y titularidad. El flujo AAJ-PXX limita el acceso a detalles periciales reservados y registra constancia externa de calidad en la política de prueba. Pendientes alcance persona–ítem y validación del proveedor antimalware antes de operar con documentos reales. |
+| 6. Control operativo | Actos 7–9 y 15–16. Prórroga con término original y decisión del OSNDP, verificación de requisitos de comisión y comparecencia ligada a la versión remitida. Confirmado en `MT2026-00003`. Aviso si la audiencia registrada es anterior al vencimiento, comprobado en `MT2026-00005`. |
+| 7. Aceptación | Compilación Linux, acciones con roles sintéticos y relectura desde la API publicada con Oracle. La evidencia corresponde a los recorridos listados. Siguen pendientes las suites Oracle aisladas de concurrencia y fallos de commit del régimen previo, y la aceptación con usuarios y catálogos institucionales. |
+
+### Código y verificación reproducible
+
+Los cambios están en el núcleo `backend/src/modules/core/missions` y en `frontend/src/components/MissionWorkflow.jsx`. Los puntos de entrada reutilizan las rutas AAJ-PXX y el mismo contrato transaccional. Los scripts [actuaciones complementarias](../../deploy/linux/verify-aaj-fieldwork.mjs) y [regresión del ciclo común](../../deploy/linux/verify-aaj-regression.mjs) crean misiones ficticias identificadas con `AAJ_VALIDACION_SERVIDOR`. Se ejecutan con Node y la URL del SIGIP-DP de pruebas como argumento.
+
+La política `fieldwork: CONSTANCIAS` habilita el registro de actuaciones complementarias para las nuevas misiones que conserven esa versión. `PENDIENTE` lo desactiva para las nuevas misiones. La prórroga, las comisiones, la comparecencia y la falta de capacidad se verificaron con soportes ficticios. Los contratos de SGDEA, la autoridad para habilitar remisión o designación, y el catálogo institucional siguen en las decisiones AAJ. Para el piloto se requiere ratificar roles, formatos, términos y alcance de los controles de calidad.
+
+### Ramas
+
+GitHub mostraba 11 ramas al verificar. `main` y otras cuatro ramas históricas eran ancestros directos de la rama de Linux. Tres ramas tenían parches equivalentes ya incorporados. `feat/cierre-funcional-pre-oracle` y `feat/persistencia-dual-oracle` conservaban cambios propios que requieren cotejo antes de archivarse. Conviene usar `codex/oracle-linux-development` como única línea activa de desarrollo y conservar `main` como referencia de integración. La revisión fue de solo lectura.

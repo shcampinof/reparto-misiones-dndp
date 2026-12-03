@@ -159,6 +159,18 @@ export function MissionActions({ item, area, token, busy, run }) {
       {item.assignmentDueDate && !item.assigneeId && (
         <p>Fecha prevista para el reparto: {item.assignmentDueDate}</p>
       )}
+      {item.missionTerm && (
+        <p>
+          Vencimiento de ejecución {item.missionTerm.dueDate} ·{" "}
+          {item.missionTerm.dayType === "HABILES" ? "Días hábiles" : "Días calendario"}{" "}
+          desde la asignación · Política {item.missionTerm.policyVersion}
+        </p>
+      )}
+      {item.missionTerm?.hearingConflict && (
+        <p role="status" className="local-confirmation">
+          La audiencia del {item.missionTerm.hearingConflict} está prevista antes del vencimiento de ejecución.
+        </p>
+      )}
       {item.requirement && item.status === "EN_SUBSANACION" && (
         <p>
           <strong>Vencimiento de subsanación:</strong>{" "}

@@ -170,6 +170,17 @@ export function projectMissionItem(target, request, item, auth, at) {
     return summary;
   });
   target.maxExtensionDays = item.termSnapshot?.value;
+  if (item.dueDate && item.assigneeId) {
+    const hearingDate = request.caseData?.hearingApplies && request.caseData.hearingDate;
+    target.missionTerm = {
+      dueDate: item.dueDate,
+      dayType: item.termSnapshot.dayType,
+      policyVersion: item.termSnapshot.version,
+      hearingConflict: !item.firstSubmittedAt && hearingDate >= institutionalDate(at) && hearingDate < item.dueDate
+        ? hearingDate
+        : null,
+    };
+  }
   target.requirement = requirement
     ? {
         cycle: requirement.current.cycle,

@@ -37,6 +37,7 @@ import {
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   apiCreateInvestigation,
+  apiCreateMission,
   apiCreateVictims,
   apiDemoBootstrap,
   apiInvestigationAction,
@@ -45,9 +46,18 @@ import {
   apiResetDemo,
   apiVictimsAction,
 } from "../api";
+import {
+  MissionActions,
+  MissionClassification,
+} from "../components/MissionWorkflow";
 import { useAuth } from "../context/AuthContext";
 
 const STATUS_LABELS = {
+  PENDIENTE_VERIFICACION: "Pendiente de verificación regional",
+  VERIFICADA_REPARTO: "Verificada para reparto",
+  EN_SUBSANACION: "En subsanación documental",
+  INFORME_EN_AJUSTE: "Informe devuelto para ajuste",
+  REMITIDA_PENDIENTE_ARCHIVO: "Remitida · pendiente de archivo",
   RADICADA: "Radicada",
   PENDIENTE_APROBACION_PAG: "Pendiente aprobación PAG",
   DEVUELTA: "Devuelta para corrección",
@@ -134,6 +144,7 @@ export default function PortalPage() {
       ...current,
       [area]: { ...current[area], tray: value },
     }));
+  const [intakeProfile, setIntakeProfile] = useState("");
   const detailOpenerRef = useRef(null);
 
   useEffect(() => {
@@ -231,7 +242,26 @@ export default function PortalPage() {
       </div>
     );
 
-  const requests = data.requests.filter((request) => request.area === area);
+  const unified = Boolean(
+    data.missionWorkflow || data.requests.some((request) => request.mission),
+  );
+  const missionIntake = data.missionWorkflow?.active
+    ? data.missionWorkflow
+    : null;
+  const intakeProfiles = [
+    ["INVESTIGACION", CAPABILITIES.CREATE_INVESTIGATION],
+    ["VICTIMAS", CAPABILITIES.CREATE_VICTIMS],
+  ]
+    .filter(([id, capability]) => profileHas(profile, capability, id))
+    .map(([id]) => id);
+  const creationArea = missionIntake
+    ? intakeProfiles.includes(intakeProfile)
+      ? intakeProfile
+      : intakeProfiles[0]
+    : area;
+  const requests = unified
+    ? data.requests
+    : data.requests.filter((request) => request.area === area);
   const trayCounts = Object.fromEntries(
     TRAYS.map(({ id }) => [
       id,
@@ -262,7 +292,7 @@ export default function PortalPage() {
     detailRequest && detailItem
       ? { request: detailRequest, item: detailItem }
       : null;
-  const dashboard = data.dashboards[area] || {
+  const dashboard = data.dashboards[unified ? "COMUN" : area] || {
     requestCount: 0,
     pendingItemCount: 0,
     activeItemCount: 0,
@@ -306,23 +336,24 @@ export default function PortalPage() {
             <strong>SIGIP-DP</strong>
             <span>Defensoría del Pueblo</span>
           </div>
-          {data.allowedAreas.length > 1 ? (
-            <nav className="portal-area-tabs" aria-label="Cambiar área">
-              {data.allowedAreas.map((id) => (
-                <button
-                  type="button"
-                  key={id}
-                  className={area === id ? "active" : ""}
-                  aria-current={area === id ? "page" : undefined}
-                  onClick={() => setArea(id)}
-                >
-                  {AREA_META[id].label}
-                </button>
-              ))}
-            </nav>
-          ) : (
-            <span className="header-area">{AREA_META[area].label}</span>
-          )}
+          {!unified &&
+            (data.allowedAreas.length > 1 ? (
+              <nav className="portal-area-tabs" aria-label="Cambiar área">
+                {data.allowedAreas.map((id) => (
+                  <button
+                    type="button"
+                    key={id}
+                    className={area === id ? "active" : ""}
+                    aria-current={area === id ? "page" : undefined}
+                    onClick={() => setArea(id)}
+                  >
+                    {AREA_META[id].label}
+                  </button>
+                ))}
+              </nav>
+            ) : (
+              <span className="header-area">{AREA_META[area].label}</span>
+            ))}
           <div className="demo-profile">
             {accounts.length > 1 && (
               <label className="authorized-profile">
@@ -359,9 +390,16 @@ export default function PortalPage() {
           <section className="area-heading" aria-label="Contexto de trabajo">
             <div>
               <h1>
-                {isAdmin ? "Administración técnica" : AREA_META[area].label}
+                {isAdmin
+                  ? "Administración técnica"
+                  : unified
+                    ? "Misiones de trabajo"
+                    : AREA_META[area].label}
               </h1>
               <p>{taskDescription}</p>
+              {data.missionWorkflow?.status === "PROVISIONAL" && (
+                <small>Política AAJ-PXX provisional para pruebas</small>
+              )}
             </div>
           </section>
 
@@ -375,39 +413,79 @@ export default function PortalPage() {
             </div>
           )}
 
-          {Object.keys(AREA_META).map((target) => {
-            const canCreate =
-              data.allowedAreas.includes(target) &&
-              profileHas(
-                profile,
-                target === "INVESTIGACION"
-                  ? CAPABILITIES.CREATE_INVESTIGATION
-                  : CAPABILITIES.CREATE_VICTIMS,
-                target,
-              );
-            if (!canCreate) return null;
-            const Form =
-              target === "INVESTIGACION" ? InvestigationForm : VictimsForm;
-            return (
-              <details
-                className="intake-entry"
-                key={target}
-                hidden={area !== target}
-              >
-                <summary>
-                  Nueva solicitud de{" "}
-                  {target === "INVESTIGACION" ? "investigación" : "víctimas"}
-                </summary>
-                <Form
+          {missionIntake && intakeProfiles.length > 0 && (
+            <details className="intake-entry">
+              <summary>Nueva misión de trabajo</summary>
+              {intakeProfiles.length > 1 && (
+                <label className="mission-profile">
+                  Datos del encargo
+                  <select
+                    value={creationArea}
+                    onChange={(event) => setIntakeProfile(event.target.value)}
+                  >
+                    {intakeProfiles.map((target) => (
+                      <option key={target} value={target}>
+                        {AREA_META[target].label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {creationArea === "VICTIMAS" ? (
+                <VictimsForm
+                  missionIntake={missionIntake}
                   catalogs={data.catalogs}
                   profile={profile}
                   token={token}
                   run={run}
                   busy={Boolean(busy)}
                 />
-              </details>
-            );
-          })}
+              ) : (
+                <InvestigationForm
+                  missionIntake={missionIntake}
+                  catalogs={data.catalogs}
+                  profile={profile}
+                  token={token}
+                  run={run}
+                  busy={Boolean(busy)}
+                />
+              )}
+            </details>
+          )}
+          {!missionIntake &&
+            Object.keys(AREA_META).map((target) => {
+              const canCreate =
+                data.allowedAreas.includes(target) &&
+                profileHas(
+                  profile,
+                  target === "INVESTIGACION"
+                    ? CAPABILITIES.CREATE_INVESTIGATION
+                    : CAPABILITIES.CREATE_VICTIMS,
+                  target,
+                );
+              if (!canCreate) return null;
+              const Form =
+                target === "INVESTIGACION" ? InvestigationForm : VictimsForm;
+              return (
+                <details
+                  className="intake-entry"
+                  key={target}
+                  hidden={area !== target}
+                >
+                  <summary>
+                    Nueva solicitud de{" "}
+                    {target === "INVESTIGACION" ? "investigación" : "víctimas"}
+                  </summary>
+                  <Form
+                    catalogs={data.catalogs}
+                    profile={profile}
+                    token={token}
+                    run={run}
+                    busy={Boolean(busy)}
+                  />
+                </details>
+              );
+            })}
 
           {isAdmin && (
             <section
@@ -1101,7 +1179,14 @@ function ServiceCatalog({ area, services, specialties }) {
   );
 }
 
-function InvestigationForm({ catalogs, profile, token, run, busy }) {
+function InvestigationForm({
+  catalogs,
+  profile,
+  token,
+  run,
+  busy,
+  missionIntake,
+}) {
   const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
   const steps = [
     "Solicitante",
@@ -1123,6 +1208,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
     setFailure(null);
   };
   const [form, setForm] = useState({
+    mission: {},
     identifierType: "SPOA",
     spoa: "110016000049202600099",
     processReference: "Juzgado penal municipal · Caso 2026-0099",
@@ -1155,6 +1241,10 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
   ]);
   const [services, setServices] = useState(["SVC_INV_VERIFICACION_TERRENO"]);
   const [serviceRegions, setServiceRegions] = useState({});
+  const identifierType = missionIntake
+    ? missionIntake.matters.find((entry) => entry.id === form.mission?.matter)
+        ?.identifier
+    : form.identifierType;
   const draft = useServerDraft(
     token,
     "INVESTIGACION",
@@ -1195,6 +1285,7 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
     setConfirmed(false);
     setForm((current) => ({
       ...current,
+      mission: {},
       spoa: "",
       processReference: "",
       delito: "",
@@ -1220,11 +1311,19 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
         aria-label="Confirmación de radicación"
       >
         <div className="panel-copy">
-          <small>Radicación confirmada</small>
-          <h2>Solicitud {receipt.id} radicada</h2>
+          <small>
+            {missionIntake ? "Recepción confirmada" : "Radicación confirmada"}
+          </small>
+          <h2>
+            {missionIntake
+              ? "Misión recibida"
+              : `Solicitud ${receipt.id} radicada`}
+          </h2>
           <p>
-            Identificador del proceso: {receipt.externalId}. Consulte el
-            resultado del reparto de cada servicio en la bandeja de solicitudes.
+            Identificador del proceso: {receipt.externalId}.{" "}
+            {missionIntake
+              ? "La misión está pendiente de verificación regional."
+              : "Consulte el resultado del reparto de cada servicio en la bandeja de solicitudes."}
           </p>
           <ReceiptItems receipt={receipt} />
         </div>
@@ -1234,14 +1333,18 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
           disabled={busy}
           onClick={startAnother}
         >
-          Radicar una nueva solicitud
+          {missionIntake ? "Crear otra misión" : "Radicar una nueva solicitud"}
         </button>
       </section>
     );
   return (
     <section className="creation-panel wizard-panel">
       <div className="panel-copy">
-        <h2>Radicar solicitud de investigación</h2>
+        <h2>
+          {missionIntake
+            ? "Nueva misión de trabajo"
+            : "Radicar solicitud de investigación"}
+        </h2>
       </div>
       <DraftPanel draft={draft} busy={busy || reading} />
       <WizardProgress
@@ -1280,35 +1383,41 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
           run(
             "create-inv",
             () =>
-              apiCreateInvestigation(token, {
-                submissionId,
-                identifierType: form.identifierType,
-                spoa: form.spoa,
-                processReference: form.processReference,
-                delito: form.delito,
-                proceduralStage: form.proceduralStage,
-                hearingApplies: form.hearingApplies,
-                hearingDate: form.hearingDate,
-                facts: form.facts,
-                hypothesis: form.hypothesis,
-                requiredWork: form.requiredWork,
-                differentialApproach: {
-                  applies: form.differentialApplies,
-                  detail: form.differentialDetail,
+              (missionIntake ? apiCreateMission : apiCreateInvestigation)(
+                token,
+                {
+                  submissionId,
+                  ...(missionIntake ? { mission: form.mission } : {}),
+                  identifierType: form.identifierType,
+                  spoa: form.spoa,
+                  processReference: form.processReference,
+                  delito: form.delito,
+                  proceduralStage: form.proceduralStage,
+                  hearingApplies: form.hearingApplies,
+                  hearingDate: form.hearingDate,
+                  facts: form.facts,
+                  hypothesis: form.hypothesis,
+                  requiredWork: form.requiredWork,
+                  differentialApproach: {
+                    applies: form.differentialApplies,
+                    detail: form.differentialDetail,
+                  },
+                  priority: {
+                    type: form.priorityType,
+                    reason: form.priorityReason,
+                    support: form.prioritySupport,
+                  },
+                  persons,
+                  documents,
+                  items: services.map((service) => ({
+                    service,
+                    region: serviceRegions[service] || form.region,
+                  })),
                 },
-                priority: {
-                  type: form.priorityType,
-                  reason: form.priorityReason,
-                  support: form.prioritySupport,
-                },
-                persons,
-                documents,
-                items: services.map((service) => ({
-                  service,
-                  region: serviceRegions[service] || form.region,
-                })),
-              }),
-            "Solicitud radicada; el reparto automático fue procesado por ítem",
+              ),
+            missionIntake
+              ? "Misión recibida para verificación regional"
+              : "Solicitud radicada; el reparto automático fue procesado por ítem",
             (result) => {
               setReceipt(result.request);
               draft.complete();
@@ -1332,36 +1441,63 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
         )}
         {step === 1 && (
           <div className="wizard-fields">
-            <label>
-              Tipo de identificador
-              <select
-                value={form.identifierType}
-                onChange={update("identifierType")}
-              >
-                <option value="SPOA">SPOA</option>
-                <option value="OTRO">Otro identificador</option>
-              </select>
-            </label>
-            <label>
-              SPOA u otro identificador
-              <input
-                aria-label="SPOA u otro identificador"
-                type="text"
-                inputMode={form.identifierType === "SPOA" ? "numeric" : "text"}
-                title="El SPOA debe contener 21 dígitos numéricos, incluidos los ceros iniciales."
-                pattern={
-                  form.identifierType === "SPOA" ? "[0-9]{21}" : undefined
+            {missionIntake ? (
+              <MissionClassification
+                config={missionIntake}
+                profile="INVESTIGACION"
+                value={form.mission || {}}
+                onChange={(mission) =>
+                  setForm((current) => ({ ...current, mission }))
                 }
-                minLength={form.identifierType === "SPOA" ? 21 : undefined}
-                maxLength={form.identifierType === "SPOA" ? 21 : 200}
+              />
+            ) : (
+              <label>
+                Tipo de identificador
+                <select
+                  value={form.identifierType}
+                  onChange={update("identifierType")}
+                >
+                  <option value="SPOA">SPOA</option>
+                  <option value="OTRO">Otro identificador</option>
+                </select>
+              </label>
+            )}
+            <label>
+              {missionIntake
+                ? identifierType === "SPOA"
+                  ? "SPOA"
+                  : "Radicado judicial"
+                : "SPOA u otro identificador"}
+              <input
+                aria-label={
+                  missionIntake
+                    ? identifierType === "SPOA"
+                      ? "SPOA"
+                      : "Radicado judicial"
+                    : "SPOA u otro identificador"
+                }
+                type="text"
+                inputMode={identifierType === "SPOA" ? "numeric" : "text"}
+                title={
+                  identifierType === "SPOA"
+                    ? "El SPOA debe contener 21 dígitos numéricos, incluidos los ceros iniciales."
+                    : undefined
+                }
+                pattern={identifierType === "SPOA" ? "[0-9]{21}" : undefined}
+                minLength={identifierType === "SPOA" ? 21 : undefined}
+                maxLength={
+                  identifierType === "SPOA" ? 21 : missionIntake ? 120 : 200
+                }
                 required
                 value={form.spoa}
                 onChange={update("spoa")}
               />
-              <small>
-                Seleccione «Otro identificador» si el proceso no utiliza SPOA.
-                No se eliminan ceros iniciales.
-              </small>
+              {!missionIntake && (
+                <small>
+                  Seleccione «Otro identificador» si el proceso no utiliza SPOA.
+                  No se eliminan ceros iniciales.
+                </small>
+              )}
             </label>
             <label>
               Proceso o caso
@@ -1371,22 +1507,26 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
               />
             </label>
             <label>
-              Delito o conducta
+              {missionIntake && identifierType !== "SPOA"
+                ? "Asunto de la actuación"
+                : "Delito o conducta"}
               <input value={form.delito} onChange={update("delito")} />
             </label>
-            <label>
-              Etapa procesal
-              <select
-                value={form.proceduralStage}
-                onChange={update("proceduralStage")}
-              >
-                {catalogs.proceduralStages.map((entry) => (
-                  <option key={entry.id} value={entry.id}>
-                    {entry.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            {!missionIntake && (
+              <label>
+                Etapa procesal
+                <select
+                  value={form.proceduralStage}
+                  onChange={update("proceduralStage")}
+                >
+                  {catalogs.proceduralStages.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="check-field">
               <input
                 type="checkbox"
@@ -1612,7 +1752,9 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
-              Confirmo que la información está completa para radicar
+              {missionIntake
+                ? "Confirmo el envío a verificación regional"
+                : "Confirmo que la información está completa para radicar"}
             </label>
           </ReviewSummary>
         )}
@@ -1633,14 +1775,14 @@ function InvestigationForm({ catalogs, profile, token, run, busy }) {
                 ? "Marque la confirmación después de revisar la información."
                 : undefined
           }
-          finalLabel="Radicar solicitud"
+          finalLabel={missionIntake ? "Enviar misión" : "Radicar solicitud"}
         />
       </IntakeForm>
     </section>
   );
 }
 
-function VictimsForm({ catalogs, profile, token, run, busy }) {
+function VictimsForm({ catalogs, profile, token, run, busy, missionIntake }) {
   const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
   const steps = ["RJV", "Proceso", "Personas", "Servicios", "Confirmación"];
   const [step, setRawStep] = useState(0);
@@ -1664,6 +1806,7 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
     }
   }, [documentError]);
   const [form, setForm] = useState({
+    mission: {},
     externalId: "RAD-2026-0004",
     law: "LEY_1448",
     processReference: "Proceso de reparación 2026-0004",
@@ -1706,6 +1849,9 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
     )
       setDocumentError("");
   }, [documents]);
+  const usesSpoa =
+    missionIntake?.matters.find((entry) => entry.id === form.mission?.matter)
+      ?.identifier === "SPOA";
   const draft = useServerDraft(
     token,
     "VICTIMAS",
@@ -1774,10 +1920,16 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
       >
         <div className="panel-copy">
           <small>Envío confirmado</small>
-          <h2>Solicitud {receipt.id} registrada</h2>
+          <h2>
+            {missionIntake
+              ? "Misión recibida"
+              : `Solicitud ${receipt.id} registrada`}
+          </h2>
           <p>
-            Radicado: {receipt.externalId}. La solicitud está pendiente de
-            aprobación previa del PAG; el reparto se ejecutará después del aval.
+            Identificador judicial: {receipt.externalId}.{" "}
+            {missionIntake
+              ? "La misión está pendiente de verificación regional."
+              : "La solicitud está pendiente de aprobación previa del PAG; el reparto se ejecutará después del aval."}
           </p>
           <ReceiptItems receipt={receipt} />
           <button
@@ -1786,7 +1938,7 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
             onClick={startAnother}
             disabled={busy}
           >
-            Crear una nueva solicitud
+            {missionIntake ? "Crear otra misión" : "Crear una nueva solicitud"}
           </button>
         </div>
       </section>
@@ -1794,7 +1946,11 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
   return (
     <section className="creation-panel victims wizard-panel">
       <div className="panel-copy">
-        <h2>Crear solicitud de servicio pericial</h2>
+        <h2>
+          {missionIntake
+            ? "Nueva misión de trabajo"
+            : "Crear solicitud de servicio pericial"}
+        </h2>
       </div>
       <DraftPanel draft={draft} busy={busy || reading} />
       <WizardProgress
@@ -1848,8 +2004,9 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
           run(
             "create-vic",
             () =>
-              apiCreateVictims(token, {
+              (missionIntake ? apiCreateMission : apiCreateVictims)(token, {
                 submissionId,
+                ...(missionIntake ? { mission: form.mission } : {}),
                 externalId: form.externalId,
                 law: form.law,
                 caseData: {
@@ -1881,7 +2038,9 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
                   law: form.law,
                 })),
               }),
-            "Solicitud de Víctimas enviada a aprobación previa",
+            missionIntake
+              ? "Misión recibida para verificación regional"
+              : "Solicitud de Víctimas enviada a aprobación previa",
             (result) => {
               setReceipt(result.request);
               draft.complete();
@@ -1898,9 +2057,25 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
         )}
         {step === 1 && (
           <div className="wizard-fields full-width">
+            {missionIntake && (
+              <MissionClassification
+                config={missionIntake}
+                profile="VICTIMAS"
+                value={form.mission || {}}
+                onChange={(mission) =>
+                  setForm((current) => ({ ...current, mission }))
+                }
+              />
+            )}
             <label>
-              Identificador o radicado
-              <input value={form.externalId} onChange={update("externalId")} />
+              {usesSpoa ? "SPOA" : "Identificador o radicado"}
+              <input
+                value={form.externalId}
+                onChange={update("externalId")}
+                required={Boolean(missionIntake)}
+                pattern={usesSpoa ? "[0-9]{21}" : undefined}
+                maxLength={usesSpoa ? 21 : missionIntake ? 120 : undefined}
+              />
             </label>
             <label>
               Ley o programa
@@ -2029,7 +2204,9 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
                 checked={confirmed}
                 onChange={(event) => setConfirmed(event.target.checked)}
               />
-              Confirmo el envío a aprobación previa
+              {missionIntake
+                ? "Confirmo el envío a verificación regional"
+                : "Confirmo el envío a aprobación previa"}
             </label>
           </ReviewSummary>
         )}
@@ -2050,7 +2227,9 @@ function VictimsForm({ catalogs, profile, token, run, busy }) {
                 ? "Marque la confirmación después de revisar la información."
                 : undefined
           }
-          finalLabel="Enviar a aprobación previa"
+          finalLabel={
+            missionIntake ? "Enviar misión" : "Enviar a aprobación previa"
+          }
         />
       </IntakeForm>
     </section>
@@ -2893,11 +3072,20 @@ function RequestCard({
       <header>
         <div>
           <small>
-            {request.area === "INVESTIGACION"
+            {request.mission || request.area === "INVESTIGACION"
               ? "Misión de trabajo"
               : "Solicitud pericial"}
           </small>
-          <h3>{request.displayNumber || request.id}</h3>
+          <h3>{missionHeading(request)}</h3>
+          {request.displayNumber && (
+            <small>Referencia interna: {request.id}</small>
+          )}
+          {request.mission && (
+            <small>
+              {request.mission.lineLabel} · {request.mission.matterLabel} ·{" "}
+              {request.mission.program} · {request.mission.stage}
+            </small>
+          )}
         </div>
         <span className="external-id">
           {showCurrentRequestInformation
@@ -2969,8 +3157,15 @@ function ItemCard({
   onOpenDetail,
 }) {
   const isBusy = busy === item.id;
-  const actionAvailable = canActOnItem(area, profile, item.status);
-  const nextAction = nextActionFor(area, item.status);
+  const actionAvailable = request.mission
+    ? item.missionActions?.length > 0
+    : canActOnItem(area, profile, item.status);
+  const nextAction = request.mission
+    ? {
+        action: STATUS_LABELS[item.status],
+        role: "Perfil responsable de la etapa",
+      }
+    : nextActionFor(area, item.status);
   const selectedCandidate = item.assignment?.evaluated?.find(
     (candidate) => candidate.candidateId === item.assigneeId,
   );
@@ -2995,7 +3190,17 @@ function ItemCard({
           {STATUS_LABELS[item.status] || item.status}
         </span>
       </div>
-
+      {request.mission && (
+        <>
+          <ProcessStepper
+            area={area}
+            status={item.status}
+            mission={request.mission}
+          />
+          <ActivityHistory item={item} />
+          <ProductFiles item={item} token={token} area={area} />
+        </>
+      )}
       {isVictimsExecutor && applicableData && (
         <div className="item-applicable-context">
           <strong>Datos aprobados aplicables a este encargo</strong>
@@ -3073,106 +3278,123 @@ function ItemCard({
         )}
       </div>
       <div className="demo-actions">
-        {area === "VICTIMAS" &&
-          (item.termSnapshot?.operationalEnabled ||
-            item.termExtensions?.length > 0) && (
-            <InvestigationOperations
-              item={item}
-              area="VICTIMAS"
-              profile={profile}
-              catalogs={catalogs}
-              token={token}
-              busy={isBusy}
-              run={run}
-            />
-          )}
-        {area === "VICTIMAS" &&
-          item.followUpAvailable &&
-          profileHas(profile, "SOLICITAR_AMPLIACION", area) && (
-            <VictimsFollowUp
-              item={item}
-              token={token}
-              busy={isBusy}
-              run={run}
-            />
-          )}
-        {area === "INVESTIGACION" && (
-          <InvestigationOperations
+        {request.mission ? (
+          <MissionActions
             item={item}
-            profile={profile}
-            catalogs={catalogs}
+            area={area}
             token={token}
             busy={isBusy}
             run={run}
           />
+        ) : (
+          <>
+            {area === "VICTIMAS" &&
+              (item.termSnapshot?.operationalEnabled ||
+                item.termExtensions?.length > 0) && (
+                <InvestigationOperations
+                  item={item}
+                  area="VICTIMAS"
+                  profile={profile}
+                  catalogs={catalogs}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                />
+              )}
+            {area === "VICTIMAS" &&
+              item.followUpAvailable &&
+              profileHas(profile, "SOLICITAR_AMPLIACION", area) && (
+                <VictimsFollowUp
+                  item={item}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                />
+              )}
+            {area === "INVESTIGACION" && (
+              <InvestigationOperations
+                item={item}
+                profile={profile}
+                catalogs={catalogs}
+                token={token}
+                busy={isBusy}
+                run={run}
+              />
+            )}
+            {area === "INVESTIGACION" &&
+              profileHas(profile, CAPABILITIES.APPROVE_INVESTIGATION, area) &&
+              item.status === "INFORME_ENTREGADO" && (
+                <ReviewActions
+                  item={item}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                />
+              )}
+            {area === "VICTIMAS" &&
+              profileHas(profile, CAPABILITIES.APPROVE_VICTIMS, area) &&
+              item.status === "PENDIENTE_APROBACION_PAG" && (
+                <VictimsApprovalActions
+                  item={item}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                />
+              )}
+            {profileHas(profile, CAPABILITIES.REPORT_PROBLEM, area) &&
+              ["ASIGNADA", "EN_EJECUCION"].includes(item.status) && (
+                <ProblemReportAction
+                  item={item}
+                  area={area}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                />
+              )}
+            {area === "VICTIMAS" &&
+              profileHas(profile, CAPABILITIES.DECLARE_IMPROCEDENCE, area) &&
+              ["ASIGNADA", "EN_EJECUCION"].includes(item.status) && (
+                <ImprocedenceAction
+                  item={item}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                />
+              )}
+            {area === "VICTIMAS" &&
+              profileHas(profile, CAPABILITIES.CORRECT_VICTIMS, area) &&
+              item.status === "DEVUELTA" && (
+                <VictimsCorrectionAction
+                  item={item}
+                  request={request}
+                  catalogs={catalogs}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                />
+              )}
+            {area === "INVESTIGACION" &&
+              profileHas(profile, CAPABILITIES.EXECUTE_INVESTIGATION, area) && (
+                <ExecutorActions
+                  item={item}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                  area="INVESTIGACION"
+                />
+              )}
+            {area === "VICTIMAS" &&
+              profileHas(profile, CAPABILITIES.EXECUTE_VICTIMS, area) && (
+                <ExecutorActions
+                  item={item}
+                  token={token}
+                  busy={isBusy}
+                  run={run}
+                  area="VICTIMAS"
+                />
+              )}
+          </>
         )}
-        {area === "INVESTIGACION" &&
-          profileHas(profile, CAPABILITIES.APPROVE_INVESTIGATION, area) &&
-          item.status === "INFORME_ENTREGADO" && (
-            <ReviewActions item={item} token={token} busy={isBusy} run={run} />
-          )}
-        {area === "VICTIMAS" &&
-          profileHas(profile, CAPABILITIES.APPROVE_VICTIMS, area) &&
-          item.status === "PENDIENTE_APROBACION_PAG" && (
-            <VictimsApprovalActions
-              item={item}
-              token={token}
-              busy={isBusy}
-              run={run}
-            />
-          )}
-        {profileHas(profile, CAPABILITIES.REPORT_PROBLEM, area) &&
-          ["ASIGNADA", "EN_EJECUCION"].includes(item.status) && (
-            <ProblemReportAction
-              item={item}
-              area={area}
-              token={token}
-              busy={isBusy}
-              run={run}
-            />
-          )}
-        {area === "VICTIMAS" &&
-          profileHas(profile, CAPABILITIES.DECLARE_IMPROCEDENCE, area) &&
-          ["ASIGNADA", "EN_EJECUCION"].includes(item.status) && (
-            <ImprocedenceAction
-              item={item}
-              token={token}
-              busy={isBusy}
-              run={run}
-            />
-          )}
-        {area === "VICTIMAS" &&
-          profileHas(profile, CAPABILITIES.CORRECT_VICTIMS, area) &&
-          item.status === "DEVUELTA" && (
-            <VictimsCorrectionAction
-              item={item}
-              request={request}
-              catalogs={catalogs}
-              token={token}
-              busy={isBusy}
-              run={run}
-            />
-          )}
-        {area === "INVESTIGACION" &&
-          profileHas(profile, CAPABILITIES.EXECUTE_INVESTIGATION, area) && (
-            <ExecutorActions
-              item={item}
-              token={token}
-              busy={isBusy}
-              run={run}
-              area="INVESTIGACION"
-            />
-          )}
-        {area === "VICTIMAS" &&
-          profileHas(profile, CAPABILITIES.EXECUTE_VICTIMS, area) && (
-            <ExecutorActions
-              item={item}
-              token={token}
-              busy={isBusy}
-              run={run}
-              area="VICTIMAS"
-            />
-          )}
         <button
           className="detail-button"
           type="button"
@@ -3948,8 +4170,10 @@ function ReviewActions({ item, token, busy, run }) {
   );
 }
 
-function ProcessStepper({ area, status }) {
-  const process = processFor(area, status);
+function ProcessStepper({ area, status, mission }) {
+  const process = mission
+    ? missionProcessFor(status)
+    : processFor(area, status);
   return (
     <ol
       className="process-stepper"
@@ -4048,9 +4272,7 @@ function CaseDetail({ request, item, profile, catalogs, onClose, token }) {
         <header>
           <div>
             <small>Detalle de caso</small>
-            <h2 id="case-detail-title">
-              {request.displayNumber || request.id}
-            </h2>
+            <h2 id="case-detail-title">{missionHeading(request)}</h2>
             {request.displayNumber && (
               <small>Referencia interna: {request.id}</small>
             )}
@@ -5098,12 +5320,51 @@ function AssignmentExplanation({ assignment }) {
 }
 
 function trayForStatus(status) {
+  if (
+    [
+      "EN_SUBSANACION",
+      "INFORME_EN_AJUSTE",
+      "REMITIDA_PENDIENTE_ARCHIVO",
+    ].includes(status)
+  )
+    return "EN_EJECUCION";
   if (status === "APROBADO_PENDIENTE_ENVIO") return "EN_EJECUCION";
   if (status === "EN_EJECUCION") return "EN_EJECUCION";
   if (status === "INFORME_ENTREGADO") return "POR_REVISAR";
   if (status === "CERRADA") return "CERRADOS";
   if (status === "IMPROCEDENTE") return "CERRADOS";
   return "PENDIENTES";
+}
+
+function missionHeading(request) {
+  return (
+    request.displayNumber ||
+    (request.mission ? "Misión pendiente de numeración" : request.id)
+  );
+}
+
+function missionProcessFor(status) {
+  const steps = [
+    "Verificación",
+    "Reparto",
+    "Ejecución",
+    "Calidad",
+    "Remisión",
+    "Archivo",
+  ];
+  const current =
+    {
+      PENDIENTE_VERIFICACION: 0,
+      PENDIENTE_EXCEPCION: 1,
+      ASIGNADA: 2,
+      EN_EJECUCION: 2,
+      EN_SUBSANACION: 2,
+      INFORME_ENTREGADO: 3,
+      INFORME_EN_AJUSTE: 3,
+      APROBADO_PENDIENTE_ENVIO: 4,
+      REMITIDA_PENDIENTE_ARCHIVO: 5,
+    }[status] ?? 0;
+  return { steps, current, complete: status === "CERRADA" };
 }
 
 function processFor(area, status) {

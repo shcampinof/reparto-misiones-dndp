@@ -129,6 +129,36 @@ export function apiCreateInvestigation(token, payload) {
   );
 }
 
+export function apiCreateMission(token, payload) {
+  return request("/demo/misiones", authenticated(token, "POST", payload));
+}
+
+export function apiMissionAction(token, area, itemId, action, payload) {
+  return request(
+    `/demo/misiones/${area.toLowerCase()}/items/${encodeURIComponent(itemId)}/${action}`,
+    authenticated(token, "POST", payload),
+  );
+}
+
+export async function apiMissionResponseDocument(
+  token,
+  area,
+  itemId,
+  responseId,
+) {
+  const response = await fetch(
+    `${API_URL}/demo/misiones/${area.toLowerCase()}/items/${encodeURIComponent(itemId)}/respuestas/${encodeURIComponent(responseId)}/documento`,
+    authenticated(token),
+  );
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(
+      body.error?.message || "No fue posible descargar el adjunto",
+    );
+  }
+  return response.blob();
+}
+
 export function apiInvestigationAction(token, itemId, action, payload) {
   return request(
     `/demo/investigacion/items/${encodeURIComponent(itemId)}/${action}`,

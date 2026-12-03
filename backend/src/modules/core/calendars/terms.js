@@ -117,10 +117,11 @@ export function termTracking(item, at = new Date().toISOString()) {
   const endEvent =
     item.timeline?.findLast((entry) => entry.to === "INFORME_ENTREGADO") ||
     item.timeline?.findLast((entry) => entry.to === "CERRADA");
-  const comparisonDate =
-    ["INFORME_ENTREGADO", "APROBADO_PENDIENTE_ENVIO", "CERRADA"].includes(
-      item.status,
-    ) && endEvent
+  const comparisonDate = item.firstSubmittedAt
+    ? institutionalDate(item.firstSubmittedAt)
+    : ["INFORME_ENTREGADO", "APROBADO_PENDIENTE_ENVIO", "CERRADA"].includes(
+          item.status,
+        ) && endEvent
       ? institutionalDate(endEvent.at)
       : today;
   const overdue = comparisonDate > item.dueDate;
@@ -138,11 +139,11 @@ export function termTracking(item, at = new Date().toISOString()) {
       daysRemaining++;
   }
   if (overdue) daysRemaining = -Math.max(1, daysRemaining);
-  const delivered = [
-    "INFORME_ENTREGADO",
-    "APROBADO_PENDIENTE_ENVIO",
-    "CERRADA",
-  ].includes(item.status);
+  const delivered =
+    Boolean(item.firstSubmittedAt) ||
+    ["INFORME_ENTREGADO", "APROBADO_PENDIENTE_ENVIO", "CERRADA"].includes(
+      item.status,
+    );
   return {
     configured: true,
     provisional: policy.status === "PROVISIONAL",

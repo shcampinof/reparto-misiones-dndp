@@ -28,6 +28,12 @@ export function createAdjustmentContext({
         ownerUserId: request.ownerUserId,
         assigneeId: item.assigneeId,
       });
+      if (request.mission)
+        throw new AppError(
+          409,
+          "MISSION_WORKFLOW_REQUIRED",
+          "Esta misión usa las acciones del procedimiento AAJ-PXX",
+        );
       const id = required(payload.submissionId, "Identificador de envío");
       if (id.length > 100)
         throw new AppError(

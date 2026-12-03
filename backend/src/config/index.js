@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import path from "node:path";
 import { authConfiguration, transportConfiguration } from "./entra.js";
+import { loadMissionPolicy } from "../modules/core/missions/policy.js";
 
 const ENVIRONMENTS = new Set(["development", "test", "production"]);
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error", "silent"]);
@@ -89,7 +90,32 @@ export function createConfig(env = process.env) {
     defensor_regional: booleanValue(env.ENABLE_ROLE_DEFENSOR_REGIONAL, true),
   };
 
+  let missionPolicy = null;
+  if (
+    booleanValue(
+      env.ENABLE_AAJ_WORKFLOW,
+      demoEnabled && environment === "development",
+    )
+  ) {
+    try {
+      missionPolicy = loadMissionPolicy(env.AAJ_POLICY_PATH);
+      if (
+        environment === "production" &&
+        missionPolicy.status !== "APROBADA" &&
+        !productionDemoMode
+      )
+        issues.push(
+          "La política AAJ-PXX provisional sólo se admite en pruebas o demostración",
+        );
+    } catch {
+      issues.push(
+        "La configuración de política AAJ-PXX no se pudo leer o validar",
+      );
+    }
+  }
+
   const config = {
+    missionPolicy,
     environment,
     ...transport,
     host: env.HOST || "0.0.0.0",

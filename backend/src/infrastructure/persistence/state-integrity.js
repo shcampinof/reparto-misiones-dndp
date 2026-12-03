@@ -1,4 +1,9 @@
 export function assertStateHistory(before, draft) {
+  const missionNumbers = draft.requests.flatMap((request) =>
+    request.missionNumber ? [request.missionNumber.canonical] : [],
+  );
+  if (new Set(missionNumbers).size !== missionNumbers.length)
+    throw new Error("Mission numbers must be unique");
   // Audit, transitions and previous documents cannot be silently rewritten.
   if (
     JSON.stringify(before.workspaceDocuments || []) !==
@@ -13,6 +18,14 @@ export function assertStateHistory(before, draft) {
   for (const request of before.requests) {
     const next = draft.requests.find((entry) => entry.id === request.id);
     if (!next) throw new Error("Requests cannot be deleted");
+    for (const field of ["mission", "missionPolicy", "missionNumber"])
+      if (
+        request[field] &&
+        JSON.stringify(request[field]) !== JSON.stringify(next[field])
+      )
+        throw new Error(
+          "Mission classification, rules and assigned number are immutable",
+        );
     for (const version of request.versions || []) {
       const nextVersion = next.versions?.find(
         (entry) => entry.version === version.version,
@@ -26,7 +39,7 @@ export function assertStateHistory(before, draft) {
     for (const item of request.items) {
       const nextItem = next.items.find((entry) => entry.id === item.id);
       if (!nextItem) throw new Error("Items cannot be deleted");
-      for (const field of ["timeline"]) {
+      for (const field of ["timeline", "subsanationEvents", "reportReviews"]) {
         const previous = item[field] || [];
         if (
           JSON.stringify(previous) !==

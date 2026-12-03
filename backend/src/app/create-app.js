@@ -71,6 +71,7 @@ export function createApp({
     catalogService,
     clock,
     filePolicy: config.files,
+    missionPolicy: config.missionPolicy,
   });
   const workspaceService = createWorkspaceService({
     repository: demoRepository,

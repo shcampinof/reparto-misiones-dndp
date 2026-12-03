@@ -16,6 +16,39 @@ export function createDemoRouter({
   route("get", "/bootstrap", async (_req, res) =>
     res.json(await demoService.bootstrap(_req.auth)),
   );
+  route("post", "/misiones", async (req, res) => {
+    res.status(201).json({
+      request: await demoService.createMission(req.auth, req.body || {}),
+    });
+  });
+  route("post", "/misiones/:area/items/:id/:action", async (req, res) => {
+    const { area, id, action } = req.params;
+    res.json({
+      request: await demoService.missionAction(
+        req.auth,
+        area,
+        id,
+        action,
+        req.body || {},
+      ),
+    });
+  });
+  route(
+    "get",
+    "/misiones/:area/items/:id/respuestas/:responseId/documento",
+    async (req, res) => {
+      const { area, id, responseId } = req.params;
+      const document = await demoService.missionResponseDocument(
+        req.auth,
+        area,
+        id,
+        responseId,
+      );
+      res.type("application/pdf");
+      res.attachment(document.name);
+      res.send(Buffer.from(document.contentBase64, "base64"));
+    },
+  );
   route("get", "/reportes/investigacion.xlsx", async (req, res) => {
     const bytes = await demoService.exportInvestigation(req.auth, req.query);
     res.set(

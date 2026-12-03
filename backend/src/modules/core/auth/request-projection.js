@@ -75,6 +75,16 @@ export function projectRequestForAuth(presented, original, auth) {
       ownerUserId: presented.ownerUserId,
       requesterName: presented.requesterName,
       createdAt: presented.createdAt,
+      ...(presented.mission
+        ? {
+            mission: presented.mission,
+            missionNumber: presented.missionNumber,
+            displayNumber: presented.displayNumber,
+            missionPolicyVersion: presented.missionPolicyVersion,
+            missionPolicyStatus: presented.missionPolicyStatus,
+            assignmentDueDate: presented.assignmentDueDate,
+          }
+        : {}),
       aggregateStatus: presented.aggregateStatus,
       aggregateCounts: presented.aggregateCounts,
       versions,

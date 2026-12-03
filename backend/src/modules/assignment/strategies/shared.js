@@ -8,9 +8,10 @@ export function rankAndExplain({
   now,
 }) {
   const evaluated = professionals.map((professional) => {
-    const exclusions = exclusionRules.flatMap((rule) =>
-      rule(professional, context),
-    );
+    const exclusions = [
+      ...exclusionRules.flatMap((rule) => rule(professional, context)),
+      ...(context.additionalExclusions?.(professional) || []),
+    ];
     return {
       candidateId: professional.id,
       candidateName: professional.displayName,

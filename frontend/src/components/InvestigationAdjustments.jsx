@@ -390,16 +390,8 @@ export function NotificationTray({ notifications, token, onChanged }) {
         <ul>
           {notifications.map((entry) => (
             <li key={entry.id}>
-              <strong>
-                {entry.type === "MISION_ASIGNADA"
-                  ? entry.area === "INVESTIGACION"
-                    ? "Misión asignada"
-                    : "Encargo asignado"
-                  : entry.type.startsWith("SOLICITUD_DEVUELTA")
-                    ? "Solicitud devuelta para corregir"
-                    : "Encargo finalizado"}
-              </strong>{" "}
-              · {entry.requestId} · {entry.itemId}
+              <strong>{notificationLabel(entry)}</strong> ·{" "}
+              {entry.missionNumber || entry.requestId} · {entry.itemId}
               <small>
                 {new Date(entry.createdAt).toLocaleString("es-CO", {
                   timeZone: "America/Bogota",
@@ -426,6 +418,27 @@ export function NotificationTray({ notifications, token, onChanged }) {
         <p>Sin avisos nuevos.</p>
       )}
     </details>
+  );
+}
+
+function notificationLabel({ type, area }) {
+  const labels = {
+    MISION_ASIGNADA:
+      area === "INVESTIGACION" ? "Misión asignada" : "Encargo asignado",
+    MISION_ASIGNADA_OSNDP: "Reparto confirmado",
+    MISION_FINALIZADA: "Encargo finalizado",
+    DOCUMENTOS_REQUERIDOS: "Aclaración o documentos solicitados",
+    DOCUMENTOS_RESPONDIDOS: "Respuesta al requerimiento recibida",
+    SUBSANACION_RESUELTA: "Decisión sobre la subsanación",
+    INFORME_DEVUELTO: "Informe devuelto para ajuste",
+    INFORME_VERIFICADO: "Informe verificado",
+    INFORME_REMITIDO: "Constancia de remisión registrada",
+    SOLICITUD_DEVUELTA: "Solicitud devuelta para corregir",
+  };
+  return (
+    labels[type] ||
+    Object.entries(labels).find(([key]) => type.startsWith(`${key}_`))?.[1] ||
+    "Actuación registrada"
   );
 }
 

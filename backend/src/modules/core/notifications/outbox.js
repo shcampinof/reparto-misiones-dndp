@@ -37,23 +37,48 @@ export function enqueueWorkflowNotifications(state, request, at) {
         type: `SOLICITUD_DEVUELTA_V${item.submissionVersion || 1}`,
         recipientUserId: request.ownerUserId,
       });
-    for (const event of events) {
-      const key = `${event.type}:${item.id}:${event.recipientUserId}${event.occurrenceId ? `:${event.occurrenceId}` : ""}`;
-      if (state.outbox.some((entry) => entry.key === key)) continue;
-      state.outbox.push({
-        id: `AVISO-${state.outbox.length + 1}`,
-        key,
-        ...event,
-        area: request.area,
-        requestId: request.id,
-        itemId: item.id,
-        createdAt: at,
-        status: "PENDIENTE_CONFIGURACION",
-        attempts: 0,
-        // No facts, victim data, documents or tokens in mail payloads.
-      });
-    }
+    for (const event of events)
+      enqueueNotice(
+        state,
+        request,
+        item,
+        event.type,
+        event.recipientUserId,
+        at,
+        event.occurrenceId,
+      );
   }
+}
+
+export function enqueueNotice(
+  state,
+  request,
+  item,
+  type,
+  recipientUserId,
+  at,
+  occurrenceId = null,
+) {
+  if (!recipientUserId) return;
+  state.outbox ||= [];
+  const key = `${type}:${item.id}:${recipientUserId}${occurrenceId ? `:${occurrenceId}` : ""}`;
+  if (state.outbox.some((entry) => entry.key === key)) return;
+  state.outbox.push({
+    id: `AVISO-${state.outbox.length + 1}`,
+    key,
+    type,
+    recipientUserId,
+    ...(occurrenceId ? { occurrenceId } : {}),
+    area: request.area,
+    requestId: request.id,
+    ...(request.missionNumber
+      ? { missionNumber: request.missionNumber.display }
+      : {}),
+    itemId: item.id,
+    createdAt: at,
+    status: "PENDIENTE_CONFIGURACION",
+    attempts: 0,
+  });
 }
 
 // The provider must honor idempotencyKey. Never call this worker without an

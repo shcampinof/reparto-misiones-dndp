@@ -42,23 +42,109 @@ import {
   operationalPolicy,
 } from "../core/calendars/terms.js";
 import { calculateItemTerm } from "../core/policies/provisional.js";
+import {
+  classifyMission,
+  missionDeadline,
+  missionError,
+  missionPolicyAt,
+  prepareMission,
+} from "../core/missions/policy.js";
+import {
+  canReadMissionItem,
+  canReadReservedMissionReport,
+  createMissionWorkflow,
+  projectMissionItem,
+} from "../core/missions/workflow.js";
 
 const ACTIVE_STATES = new Set([
   "ASIGNADA",
   "EN_EJECUCION",
   "INFORME_ENTREGADO",
   "APROBADO_PENDIENTE_ENVIO",
+  "EN_SUBSANACION",
+  "INFORME_EN_AJUSTE",
+  "REMITIDA_PENDIENTE_ARCHIVO",
 ]);
 
 export function createDemoService({
   repository,
   clock = () => new Date().toISOString(),
   filePolicy = {},
+  missionPolicy = null,
 }) {
+  const missionWorkflow = createMissionWorkflow({
+    repository,
+    clock,
+    findItem,
+    transition,
+    assign: attemptMissionAssignment,
+    addProgress: applyProgress,
+    fileDelivery: (payload) =>
+      normalizeDelivery(payload, "reference", {
+        maxFileBytes: filePolicy.maxFileBytes,
+      }),
+    submitReport(_request, item, payload, auth, at) {
+      addProductVersion(item, {
+        type: "INFORME_FORENSE",
+        ...normalizeDelivery(payload, "reference", {
+          maxFileBytes: filePolicy.maxFileBytes,
+        }),
+        author: auth.sub,
+        at,
+        status: "ENTREGADO",
+        formatMetadata: {
+          outcome: item.executionOutcome,
+          detail: item.executionEvidence || null,
+        },
+      });
+    },
+    present(state, request, auth) {
+      const at = clock();
+      enqueueWorkflowNotifications(state, request, at);
+      return presentRequestForAuth(state, request, auth, at);
+    },
+  });
+
+  async function createMission(auth, payload) {
+    const policy = missionPolicyAt(missionPolicy, clock());
+    let profile;
+    let invalid;
+    if (policy) {
+      try {
+        profile = classifyMission(policy, payload).profile;
+      } catch (error) {
+        invalid = error;
+      }
+    }
+    if (!profile && payload.submissionId) {
+      const state = await repository.snapshot();
+      profile = state.intakeSubmissions?.find(
+        (entry) =>
+          entry.mission &&
+          entry.actor === auth.sub &&
+          entry.id === payload.submissionId,
+      )?.area;
+    }
+    if (!profile)
+      throw (
+        invalid ||
+        missionError(
+          409,
+          "MISSION_POLICY_INACTIVE",
+          "El régimen AAJ-PXX no está habilitado o vigente",
+        )
+      );
+    return profile === "VICTIMAS"
+      ? createVictims(auth, payload)
+      : createInvestigation(auth, payload);
+  }
+
   async function bootstrap(auth) {
     const state = await repository.snapshot();
+    const at = clock();
+    const policy = missionPolicyAt(missionPolicy, at);
     const requests = state.requests
-      .map((request) => presentRequestForAuth(state, request, auth))
+      .map((request) => presentRequestForAuth(state, request, auth, at))
       .filter((request) => request.items.length > 0);
     const catalogAt = clock().slice(0, 10);
     const catalogAreas = ["INVESTIGACION", "VICTIMAS"].filter((area) =>
@@ -81,6 +167,15 @@ export function createDemoService({
     );
     return {
       demo: true,
+      missionWorkflow: missionPolicy
+        ? {
+            active: Boolean(policy),
+            version: missionPolicy.version,
+            status: missionPolicy.status,
+            lines: missionPolicy.lines,
+            matters: missionPolicy.matters,
+          }
+        : null,
       filePolicy: {
         version: filePolicy.version,
         maxFileBytes: filePolicy.maxFileBytes,
@@ -142,6 +237,7 @@ export function createDemoService({
         request.items.map((item) => item.assignmentQueue).filter(Boolean),
       ),
       dashboards: {
+        COMUN: dashboard(requests),
         INVESTIGACION: dashboard(requests, "INVESTIGACION"),
         VICTIMAS: dashboard(requests, "VICTIMAS"),
       },
@@ -158,7 +254,18 @@ export function createDemoService({
       const replay = intakeReplay(state, auth, payload, "INVESTIGACION");
       if (replay) return presentRequestForAuth(state, replay, auth);
       const at = clock();
-      const intake = normalizeInvestigationIntake(state, payload, at);
+      const mission = prepareMission(
+        missionPolicy,
+        payload,
+        "INVESTIGACION",
+        at,
+      );
+      const intake = normalizeInvestigationIntake(
+        state,
+        payload,
+        at,
+        mission?.mission,
+      );
       const requestedItems = normalizeRequestedItems(
         state,
         "INVESTIGACION",
@@ -174,22 +281,34 @@ export function createDemoService({
       );
       const year = institutionalDate(at).slice(0, 4);
       state.counters.investigationByYear ||= {};
-      const sequence =
-        state.counters.investigationByYear[year] ||
-        Math.max(
-          0,
-          ...state.requests
-            .filter(
-              (request) =>
-                request.area === "INVESTIGACION" &&
-                request.id.startsWith(`INV-${year}-`),
-            )
-            .map((request) => Number(request.id.split("-")[2]) || 0),
-        ) + 1;
-      state.counters.investigationByYear[year] = sequence + 1;
+      const sequence = mission
+        ? null
+        : state.counters.investigationByYear[year] ||
+          Math.max(
+            0,
+            ...state.requests
+              .filter(
+                (request) =>
+                  request.area === "INVESTIGACION" &&
+                  request.id.startsWith(`INV-${year}-`),
+              )
+              .map((request) => Number(request.id.split("-")[2]) || 0),
+          ) + 1;
+      if (!mission) state.counters.investigationByYear[year] = sequence + 1;
       const number = String(sequence).padStart(5, "0");
+      const status = mission ? "PENDIENTE_VERIFICACION" : "RADICADA";
       const request = {
         id: `INV-${year}-${number}`,
+        ...mission,
+        ...(mission
+          ? {
+              assignmentDueDate: missionDeadline(
+                mission.missionPolicy,
+                at,
+                "assignment",
+              ),
+            }
+          : {}),
         area: "INVESTIGACION",
         ownerUserId: auth.sub,
         externalId: intake.externalId,
@@ -209,13 +328,15 @@ export function createDemoService({
             at,
           );
           return {
-            id: childItemId(`MT-${year}`, number, index, requestedItems.length),
+            id: mission
+              ? `${mission.id}-${index + 1}`
+              : childItemId(`MT-${year}`, number, index, requestedItems.length),
             service: service.id,
             serviceVersion: service.version,
             specialtyIds: structuredClone(service.specialtyIds),
             region: requested.region,
             law: null,
-            status: "RADICADA",
+            status,
             assigneeId: null,
             dueDate: null,
             termSnapshot: structuredClone(service.termPolicy),
@@ -229,9 +350,11 @@ export function createDemoService({
               timelineEvent(
                 at,
                 null,
-                "RADICADA",
+                status,
                 auth.sub,
-                "Solicitud de misión radicada",
+                mission
+                  ? "Misión recibida; pendiente de verificación regional"
+                  : "Solicitud de misión radicada",
               ),
             ],
           };
@@ -240,8 +363,10 @@ export function createDemoService({
       request.versions = [
         requestSubmissionVersion({ request, version: 1, at, actor: auth.sub }),
       ];
-      for (const item of request.items) {
-        attemptInvestigationAssignment(state, item, at, { actor: auth.sub });
+      if (!mission) {
+        for (const item of request.items) {
+          attemptInvestigationAssignment(state, item, at, { actor: auth.sub });
+        }
       }
       state.requests.unshift(request);
       recordIntake(state, auth, payload, request);
@@ -459,6 +584,7 @@ export function createDemoService({
   function approveInvestigationDelivery(auth, itemId, payload = {}) {
     return repository.transaction((state) => {
       const { request, item } = findItem(state, itemId, "INVESTIGACION");
+      requireLegacy(request);
       assertCapability(auth, CAPABILITIES.APROBAR_INFORME_INVESTIGACION, {
         area: request.area,
         ownerUserId: request.ownerUserId,
@@ -508,6 +634,7 @@ export function createDemoService({
     }
     return repository.transaction((state) => {
       const { request, item } = findItem(state, itemId, "INVESTIGACION");
+      requireLegacy(request);
       assertCapability(auth, CAPABILITIES.APROBAR_INFORME_INVESTIGACION, {
         area: request.area,
         ownerUserId: request.ownerUserId,
@@ -544,8 +671,9 @@ export function createDemoService({
       const replay = intakeReplay(state, auth, payload, "VICTIMAS");
       if (replay) return presentRequestForAuth(state, replay, auth);
       const at = clock();
+      const mission = prepareMission(missionPolicy, payload, "VICTIMAS", at);
       const intake = normalizeVictimsIntake(state, payload, at);
-      assertUniqueVictimsExternalId(state, intake.externalId);
+      if (!mission) assertUniqueVictimsExternalId(state, intake.externalId);
       const requestedItems = normalizeRequestedItems(
         state,
         "VICTIMAS",
@@ -561,13 +689,27 @@ export function createDemoService({
       );
       const year = institutionalDate(at).slice(0, 4);
       state.counters.victimsByYear ||= {};
-      const sequence =
-        state.counters.victimsByYear[year] ||
-        (year === "2026" ? state.counters.victims : 1);
-      state.counters.victimsByYear[year] = sequence + 1;
+      const sequence = mission
+        ? null
+        : state.counters.victimsByYear[year] ||
+          (year === "2026" ? state.counters.victims : 1);
+      if (!mission) state.counters.victimsByYear[year] = sequence + 1;
       const number = String(sequence).padStart(4, "0");
+      const status = mission
+        ? "PENDIENTE_VERIFICACION"
+        : "PENDIENTE_APROBACION_PAG";
       const request = {
         id: `SVP-${year}-${number}`,
+        ...mission,
+        ...(mission
+          ? {
+              assignmentDueDate: missionDeadline(
+                mission.missionPolicy,
+                at,
+                "assignment",
+              ),
+            }
+          : {}),
         area: "VICTIMAS",
         ownerUserId: auth.sub,
         externalId: intake.externalId,
@@ -575,7 +717,13 @@ export function createDemoService({
         createdAt: at,
         requester: requesterSnapshot(state, auth),
         persons: intake.persons,
-        caseData: intake.caseData,
+        caseData: mission
+          ? {
+              ...intake.caseData,
+              identifierType:
+                mission.mission.identifierType === "SPOA" ? "SPOA" : "RADICADO",
+            }
+          : intake.caseData,
         documents: intake.documents,
         items: requestedItems.map((requested, index) => {
           const service = serviceFromState(
@@ -585,18 +733,20 @@ export function createDemoService({
             at,
           );
           return {
-            id: childItemId(
-              "VIC-ITEM-PRE",
-              number,
-              index,
-              requestedItems.length,
-            ),
+            id: mission
+              ? `${mission.id}-${index + 1}`
+              : childItemId(
+                  "VIC-ITEM-PRE",
+                  number,
+                  index,
+                  requestedItems.length,
+                ),
             service: service.id,
             serviceVersion: service.version,
             specialtyIds: structuredClone(service.specialtyIds),
             region: requested.region,
             law: requested.law || intake.law,
-            status: "PENDIENTE_APROBACION_PAG",
+            status,
             assigneeId: null,
             dueDate: null,
             termSnapshot: structuredClone(service.termPolicy),
@@ -613,9 +763,11 @@ export function createDemoService({
               timelineEvent(
                 at,
                 null,
-                "PENDIENTE_APROBACION_PAG",
+                status,
                 auth.sub,
-                "Solicitud pericial enviada a aprobación previa",
+                mission
+                  ? "Misión recibida; pendiente de verificación regional"
+                  : "Solicitud pericial enviada a aprobación previa",
               ),
             ],
           };
@@ -900,6 +1052,7 @@ export function createDemoService({
         ownerUserId: request.ownerUserId,
         region: item.region,
       });
+      requireLegacy(request);
       if (
         !state.provisionalRules ||
         state.provisionalRules.operationalEnabled === false
@@ -1104,9 +1257,12 @@ export function createDemoService({
         assigneeId: item.assigneeId,
         region: item.region,
       });
+      assertMissionView(auth, request, item);
+      const product = item.products?.find((entry) => entry.id === productId);
       if (
         request.area === "VICTIMAS" &&
-        !canReadVictimsProduct(auth, request, item)
+        !canReadVictimsProduct(auth, request, item) &&
+        !canReadReservedMissionReport(auth, request, item, product)
       ) {
         throw new AppError(
           403,
@@ -1114,7 +1270,6 @@ export function createDemoService({
           "El F171 está reservado al RJV titular y al perito asignado",
         );
       }
-      const product = item.products?.find((entry) => entry.id === productId);
       if (!product?.attachment?.contentBase64)
         throw new AppError(404, "DOCUMENT_NOT_FOUND", "PDF no encontrado");
       item.timeline.push(
@@ -1160,6 +1315,7 @@ export function createDemoService({
         assigneeId: item.assigneeId,
         region: item.region,
       });
+      requireLegacy(request);
       const submissionId =
         type === "IMPROCEDENCIA" ? text(payload.submissionId) : "";
       if (submissionId.length > 100)
@@ -1272,6 +1428,7 @@ export function createDemoService({
         assigneeId: item.assigneeId,
         region: item.region,
       });
+      requireLegacy(request);
       const submissionId = text(payload.submissionId);
       if (submissionId.length > 100)
         throw businessError("Identificador de envío no válido");
@@ -1359,6 +1516,22 @@ export function createDemoService({
       });
     },
     bootstrap,
+    createMission,
+    missionAction: (auth, area, itemId, action, payload) =>
+      missionWorkflow.act(
+        auth,
+        normalizeAreaPath(area),
+        itemId,
+        action,
+        payload,
+      ),
+    missionResponseDocument: (auth, area, itemId, responseId) =>
+      missionWorkflow.readResponse(
+        auth,
+        normalizeAreaPath(area),
+        itemId,
+        responseId,
+      ),
     productDocument,
     intakeDocument(auth, areaPath, itemId, index, version) {
       return repository.transaction((state) => {
@@ -1373,6 +1546,7 @@ export function createDemoService({
           ownerUserId: request.ownerUserId,
           assigneeId: item.assigneeId,
         });
+        assertMissionView(auth, request, item);
         const currentAccess = hasCapability(
           auth,
           CAPABILITIES.CONSULTAR_SOLICITUDES,
@@ -1551,6 +1725,83 @@ function attemptInvestigationAssignment(state, item, at, attempt = {}) {
   recordAssignmentAttempt(state, item, "INVESTIGACION", at, attempt);
 }
 
+function attemptMissionAssignment(state, request, item, at) {
+  const policy = request.missionPolicy;
+  const strategy =
+    request.area === "VICTIMAS" ? assignVictims : assignInvestigation;
+  const assignment = strategy({
+    professionals: professionalsWithLoad(state),
+    serviceId: item.service,
+    specialtyIds: item.specialtyIds,
+    region: item.region,
+    law: item.law,
+    now: at,
+    additionalExclusions(candidate) {
+      const team =
+        candidate.missionLine ||
+        policy.teamOverrides?.[candidate.id] ||
+        policy.defaultTeams?.[candidate.area];
+      const exclusions =
+        team === request.mission.line
+          ? []
+          : ["Equipo de otra línea de trabajo"];
+      const incompatible = state.requests.some((other) => {
+        const otherLine =
+          other.mission?.line || policy.defaultTeams?.[other.area];
+        if (other.id === request.id || otherLine === request.mission.line)
+          return false;
+        const sameCase = other.externalId === request.externalId;
+        return other.items.some(
+          (entry) =>
+            entry.assigneeId === candidate.id &&
+            (ACTIVE_STATES.has(entry.status) || sameCase),
+        );
+      });
+      if (incompatible)
+        exclusions.push(
+          "Conflicto de línea en otro encargo activo o del mismo proceso",
+        );
+      return exclusions;
+    },
+  });
+  item.assignment = { ...assignment, missionPolicyVersion: policy.version };
+  if (!assignment.selectedId) {
+    item.exception = {
+      type: "FALTA_CANDIDATO",
+      createdAt: at,
+      reason: assignment.selectedReason,
+      missionPolicyVersion: policy.version,
+    };
+    transition(
+      item,
+      "PENDIENTE_EXCEPCION",
+      "motor-reparto",
+      "No hay candidato elegible. Continúa pendiente de decisión regional",
+      at,
+    );
+    return;
+  }
+  const isField = item.specialtyIds.some((id) =>
+    policy.fieldSpecialties.includes(id),
+  );
+  item.assigneeId = assignment.selectedId;
+  item.exception = null;
+  item.termSnapshot = {
+    version: policy.version,
+    status: policy.status,
+    approvalEvidence: policy.approvalEvidence,
+    operationalEnabled: true,
+    implementationAuthorization: policy.implementationAuthorization,
+    startEvent: "ASIGNACION",
+    value: policy.terms[isField ? "field" : "expert"],
+    dayType: policy.terms.dayType,
+  };
+  item.calendarSnapshot = structuredClone(policy.calendar);
+  item.dueDate = missionDeadline(policy, at, isField ? "field" : "expert");
+  recordAssignmentInstant(state, assignment.selectedId, at);
+  transition(item, "ASIGNADA", "motor-reparto", assignment.selectedReason, at);
+}
+
 function requesterSnapshot(state, auth) {
   const user = state.users.find((candidate) => candidate.id === auth.sub);
   return {
@@ -1600,14 +1851,21 @@ function presentRequest(state, request) {
   const users = new Map(state.users.map((user) => [user.id, user.fullName]));
   return {
     ...structuredClone(request),
-    ...(request.area === "INVESTIGACION"
+    missionPolicy: undefined,
+    ...(request.mission
       ? {
-          displayNumber: request.id.replace(
-            /^INV-(\d{4})-(\d+)$/,
-            (_, year, number) => `${year}-${number.padStart(5, "0")}`,
-          ),
+          displayNumber: request.missionNumber?.display || null,
+          missionPolicyVersion: request.missionPolicy.version,
+          missionPolicyStatus: request.missionPolicy.status,
         }
-      : {}),
+      : request.area === "INVESTIGACION"
+        ? {
+            displayNumber: request.id.replace(
+              /^INV-(\d{4})-(\d+)$/,
+              (_, year, number) => `${year}-${number.padStart(5, "0")}`,
+            ),
+          }
+        : {}),
     requesterName: users.get(request.ownerUserId) || "Solicitante",
     aggregateStatus:
       request.aggregateStatus || aggregateRequestStatus(request.items),
@@ -1639,6 +1897,7 @@ function presentRequest(state, request) {
         followUpSubmissions: undefined,
         followUpAvailable:
           request.area === "VICTIMAS" &&
+          !request.mission &&
           Boolean(state.provisionalRules) &&
           state.provisionalRules.operationalEnabled !== false &&
           item.status === "CERRADA",
@@ -1683,28 +1942,54 @@ function presentRequest(state, request) {
   };
 }
 
-function presentRequestForAuth(state, request, auth) {
-  const visibleItems = request.items.filter((item) =>
-    hasCapability(auth, CAPABILITIES.CONSULTAR_SOLICITUDES, {
-      area: request.area,
-      ownerUserId: request.ownerUserId,
-      assigneeId: item.assigneeId,
-      region: item.region,
-    }),
+function presentRequestForAuth(
+  state,
+  request,
+  auth,
+  at = new Date().toISOString(),
+) {
+  const visibleItems = request.items.filter(
+    (item) =>
+      canReadMissionItem(auth, request, item) &&
+      hasCapability(auth, CAPABILITIES.CONSULTAR_SOLICITUDES, {
+        area: request.area,
+        ownerUserId: request.ownerUserId,
+        assigneeId: item.assigneeId,
+        region: item.region,
+      }),
   );
   const presented = presentRequest(state, {
     ...request,
-    aggregateStatus: aggregateRequestStatus(request.items),
-    aggregateCounts: aggregateRequestCounts(request.items),
+    aggregateStatus: aggregateRequestStatus(
+      request.mission ? visibleItems : request.items,
+    ),
+    aggregateCounts: aggregateRequestCounts(
+      request.mission ? visibleItems : request.items,
+    ),
     items: visibleItems,
   });
-  for (const item of presented.items)
-    item.assignmentQueue = initialCandidateQueue(request, item, auth);
+  if (request.missionPolicy) {
+    for (const item of presented.items)
+      projectMissionItem(
+        item,
+        request,
+        visibleItems.find((entry) => entry.id === item.id),
+        auth,
+        at,
+      );
+  } else {
+    for (const item of presented.items)
+      item.assignmentQueue = initialCandidateQueue(request, item, auth);
+  }
   if (request.area === "VICTIMAS") {
     for (const item of presented.items) {
       if (!canReadVictimsProduct(auth, request, item)) {
-        const metadata = (item.products || []).map(
-          ({ id, type, version, author, createdAt, status }) => ({
+        const original = visibleItems.find((entry) => entry.id === item.id);
+        const metadata = (item.products || []).map((product) => {
+          if (canReadReservedMissionReport(auth, request, original, product))
+            return product;
+          const { id, type, version, author, createdAt, status } = product;
+          return {
             id,
             type,
             version,
@@ -1712,11 +1997,15 @@ function presentRequestForAuth(state, request, auth) {
             createdAt,
             status,
             reserved: true,
-          }),
-        );
+          };
+        });
         item.products = metadata;
         item.documents = metadata;
-        item.reportReference = item.products.length ? "F171 reservado" : null;
+        item.reportReference = item.products.length
+          ? request.mission
+            ? "Informe de acceso reservado"
+            : "F171 reservado"
+          : null;
       }
     }
   }
@@ -2117,14 +2406,22 @@ function normalizeRequestedItems(state, area, payload, at) {
   });
 }
 
-function normalizeInvestigationIntake(state, payload, at) {
-  const identifierType = text(payload.identifierType || "SPOA").toUpperCase();
-  const externalId = text(payload.spoa || payload.externalId);
+function normalizeInvestigationIntake(state, payload, at, classification) {
+  const identifierType =
+    classification?.identifierType ||
+    text(payload.identifierType || "SPOA").toUpperCase();
+  const externalId = text(
+    classification
+      ? (payload.externalId ?? payload.spoa)
+      : payload.spoa || payload.externalId,
+  );
   if (!["SPOA", "OTRO"].includes(identifierType))
     throw businessError("Tipo de identificador no válido");
   if (
     identifierType === "SPOA" &&
-    typeof (payload.spoa || payload.externalId) !== "string"
+    typeof (classification
+      ? (payload.externalId ?? payload.spoa)
+      : payload.spoa || payload.externalId) !== "string"
   )
     throw businessError(
       "SPOA debe enviarse como texto de 21 dígitos, sin perder ceros iniciales",
@@ -2146,6 +2443,7 @@ function normalizeInvestigationIntake(state, payload, at) {
     identifierType,
     conduct,
     at,
+    classification,
   );
   const differentialApproach = {
     applies: Boolean(payload.differentialApproach?.applies),
@@ -2196,18 +2494,22 @@ function normalizeInvestigationCaseData(
   identifierType,
   conduct,
   at,
+  classification,
 ) {
-  const stage = text(payload.proceduralStage).toUpperCase();
-  requireReference(
-    state,
-    "proceduralStages",
-    stage,
-    "INVESTIGACION",
-    at,
-    "Etapa procesal no válida",
-  );
+  const stage =
+    classification?.stage || text(payload.proceduralStage).toUpperCase();
+  if (!classification)
+    requireReference(
+      state,
+      "proceduralStages",
+      stage,
+      "INVESTIGACION",
+      at,
+      "Etapa procesal no válida",
+    );
   const caseData = {
-    identifierType,
+    identifierType:
+      classification && identifierType === "OTRO" ? "RADICADO" : identifierType,
     processReference: text(payload.processReference),
     conduct,
     proceduralStage: stage,
@@ -2458,7 +2760,7 @@ function intakeReplay(state, auth, payload, area) {
     (entry) =>
       entry.id === payload.submissionId &&
       entry.actor === auth.sub &&
-      entry.area === area,
+      (entry.area === area || (Boolean(payload.mission) && entry.mission)),
   );
   if (!previous) return null;
   if (
@@ -2481,6 +2783,7 @@ function recordIntake(state, auth, payload, request) {
     area: request.area,
     actor: auth.sub,
     requestId: request.id,
+    ...(request.mission ? { mission: true } : {}),
     fingerprint: createHash("sha256")
       .update(JSON.stringify(payload))
       .digest("hex"),
@@ -2776,7 +3079,9 @@ function normalizeAreaPath(value) {
 }
 
 function dashboard(requests, area) {
-  const areaRequests = requests.filter((request) => request.area === area);
+  const areaRequests = area
+    ? requests.filter((request) => request.area === area)
+    : requests;
   const items = areaRequests.flatMap((request) => request.items);
   return {
     requestCount: areaRequests.length,
@@ -2793,6 +3098,7 @@ function dashboard(requests, area) {
         "PENDIENTE_EXCEPCION",
         "PENDIENTE_REASIGNACION",
         "PENDIENTE_ENRUTAMIENTO",
+        "PENDIENTE_VERIFICACION",
       ].includes(item.status),
     ).length,
     activeItemCount: items.filter((item) => ACTIVE_STATES.has(item.status))
@@ -2862,6 +3168,24 @@ function assertState(item, allowed) {
       { allowed },
     );
   }
+}
+
+function requireLegacy(request) {
+  if (request.mission)
+    throw missionError(
+      409,
+      "MISSION_WORKFLOW_REQUIRED",
+      "Utilice la acción del flujo común para esta misión",
+    );
+}
+
+function assertMissionView(auth, request, item) {
+  if (!canReadMissionItem(auth, request, item))
+    throw missionError(
+      403,
+      "MISSION_VIEW_FORBIDDEN",
+      "El encargo está fuera de su alcance",
+    );
 }
 
 function rejectClientAssignee(payload) {

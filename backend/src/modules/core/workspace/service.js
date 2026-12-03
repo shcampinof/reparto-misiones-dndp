@@ -6,6 +6,7 @@ import {
   hasCapability,
 } from "../auth/capabilities.js";
 import { normalizeDelivery } from "../../demo/delivery.js";
+import { canReadMissionItem } from "../missions/workflow.js";
 
 const fail = (status, code, message) => {
   throw new AppError(status, code, message);
@@ -45,6 +46,12 @@ export function createWorkspaceService({
       assigneeId: item.assigneeId,
     };
     assertCapability(auth, C.CONSULTAR_SOLICITUDES, context);
+    if (!canReadMissionItem(auth, request, item))
+      fail(
+        403,
+        "MISSION_VIEW_FORBIDDEN",
+        "El encargo está fuera de su alcance",
+      );
     return { request, item, context };
   }
   function contentAllowed(auth, { request, item }) {

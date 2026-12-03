@@ -1,0 +1,82 @@
+{
+  "version": "AAJ-BORRADOR-2026-12-02-v1",
+  "status": "PROVISIONAL",
+  "validFrom": "2026-12-02",
+  "validTo": "2028-01-01",
+  "implementationAuthorization": "Solicitud de implementación y pruebas del 3 de diciembre de 2026",
+  "approvalEvidence": null,
+  "source": "AAJ-PXX, borrador del 2 de diciembre de 2026",
+  "lines": [
+    {
+      "id": "DEFENSA_TECNICA",
+      "label": "Defensa técnica",
+      "profile": "INVESTIGACION",
+      "matters": ["PENAL"]
+    },
+    {
+      "id": "ASUNTOS_PRIVADOS",
+      "label": "Representación en asuntos privados",
+      "profile": "INVESTIGACION",
+      "matters": ["CIVIL"]
+    },
+    {
+      "id": "ASUNTOS_PUBLICOS",
+      "label": "Defensa técnica en asuntos públicos",
+      "profile": "INVESTIGACION",
+      "matters": ["PUBLICO"]
+    },
+    {
+      "id": "VICTIMAS",
+      "label": "Atención y representación de víctimas",
+      "profile": "VICTIMAS",
+      "matters": ["PENAL", "CIVIL", "PUBLICO"]
+    }
+  ],
+  "matters": [
+    { "id": "PENAL", "label": "Penal", "identifier": "SPOA" },
+    { "id": "CIVIL", "label": "Civil", "identifier": "RADICADO" },
+    { "id": "PUBLICO", "label": "Asuntos públicos", "identifier": "RADICADO" }
+  ],
+  "numbering": {
+    "source": "INTERNA",
+    "prefix": "MT",
+    "separator": "",
+    "digits": 5
+  },
+  "reviewerFallbackRegions": ["BOGOTA"],
+  "requireSgdeaForAssignment": false,
+  "victimsQuality": "CONSTANCIA_EXTERNA",
+  "defaultTeams": {
+    "INVESTIGACION": "DEFENSA_TECNICA",
+    "VICTIMAS": "VICTIMAS"
+  },
+  "teamOverrides": {
+    "inv-presentacion-financiera": "ASUNTOS_PRIVADOS",
+    "inv-presentacion-fisica": "ASUNTOS_PUBLICOS"
+  },
+  "fieldSpecialties": ["ESP_INV_CAMPO"],
+  "terms": {
+    "assignment": 3,
+    "documents": 5,
+    "adjustment": 3,
+    "field": 25,
+    "expert": 45,
+    "dayType": "HABILES",
+    "allowLateResponses": false
+  },
+  "causes": [
+    {
+      "id": "METODOLOGIA",
+      "label": "Metodología o soporte técnico insuficiente"
+    },
+    {
+      "id": "COBERTURA_ACTIVIDADES",
+      "label": "Cobertura insuficiente de las actividades"
+    },
+    { "id": "CLARIDAD", "label": "Claridad, precisión o redacción" },
+    {
+      "id": "LINEAMIENTO",
+      "label": "Incumplimiento de guía, formato o lineamiento institucional"
+    }
+  ]
+}

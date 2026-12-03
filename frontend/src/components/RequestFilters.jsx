@@ -14,6 +14,7 @@ export function RequestFilters({
           : event.target.value,
     }));
   const advancedCount = [
+    "line",
     "region",
     "service",
     "assignee",
@@ -21,6 +22,11 @@ export function RequestFilters({
     "overdue",
   ].filter((key) => filters[key]).length;
   const hasFilters = Boolean(filters.search || advancedCount);
+  const lines = new Map(
+    requests
+      .filter((request) => request.mission)
+      .map(({ mission }) => [mission.line, mission.lineLabel]),
+  );
   function options(key, label) {
     return [
       ...new Map(
@@ -75,6 +81,19 @@ export function RequestFilters({
           Más filtros{advancedCount ? ` · ${advancedCount} activos` : ""}
         </summary>
         <div className="filter-fields">
+          {lines.size > 0 && (
+            <label>
+              Línea de trabajo
+              <select value={filters.line || ""} onChange={update("line")}>
+                <option value="">Todas</option>
+                {[...lines].map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {[
             ["region", "Regional", "regionLabel"],
             ["service", "Servicio", "serviceLabel"],

@@ -1,0 +1,463 @@
+import { useState } from "react";
+import { submissionId as newSubmissionId } from "../utils/submission-id.js";
+import { apiMissionAction, apiMissionResponseDocument } from "../api";
+import { readPdf, useFilePolicy } from "./file-policy";
+
+const actions = {
+  verificar: "Verificar y confirmar reparto",
+  iniciar: "Iniciar ejecución",
+  avance: "Registrar actuación",
+  "requerir-documentos": "Solicitar aclaración o documentos",
+  "responder-documentos": "Responder requerimiento",
+  "resolver-documentos": "Resolver requerimiento",
+  "entregar-informe": "Enviar informe a revisión",
+  "devolver-informe": "Devolver informe para ajuste",
+  "verificar-informe": "Dar visto bueno al informe",
+  remitir: "Registrar remisión al solicitante",
+  archivar: "Registrar archivo y cerrar",
+};
+
+const documentDecisions = {
+  SUFICIENTE: "Información suficiente",
+  INSUFICIENTE: "Información insuficiente",
+  CONTINUAR_TOTAL: "Continuar totalmente",
+  CONTINUAR_PARCIAL: "Continuar parcialmente",
+  NO_VIABLE: "Elaborar informe con constancia de imposibilidad",
+};
+
+export function MissionClassification({ config, profile, value, onChange }) {
+  const lines = config.lines.filter((line) => line.profile === profile);
+  const line = lines.find((entry) => entry.id === value.line);
+  return (
+    <fieldset className="wizard-fields mission-classification">
+      <legend>Clasificación de la misión</legend>
+      <label>
+        Línea de trabajo
+        <select
+          required
+          value={value.line || ""}
+          onChange={({ target }) =>
+            onChange({ ...value, line: target.value, matter: "" })
+          }
+        >
+          <option value="">Seleccione</option>
+          {lines.map((entry) => (
+            <option key={entry.id} value={entry.id}>
+              {entry.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Materia de la actuación
+        <select
+          required
+          value={value.matter || ""}
+          onChange={({ target }) =>
+            onChange({ ...value, matter: target.value })
+          }
+        >
+          <option value="">Seleccione</option>
+          {config.matters
+            .filter(({ id }) => line?.matters.includes(id))
+            .map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.label}
+              </option>
+            ))}
+        </select>
+      </label>
+      <label>
+        Área o programa
+        <input
+          required
+          maxLength={160}
+          value={value.program || ""}
+          onChange={({ target }) =>
+            onChange({ ...value, program: target.value })
+          }
+        />
+      </label>
+      <label>
+        Etapa procesal
+        <input
+          required
+          maxLength={160}
+          value={value.stage || ""}
+          onChange={({ target }) => onChange({ ...value, stage: target.value })}
+        />
+      </label>
+    </fieldset>
+  );
+}
+
+export function MissionActions({ item, area, token, busy, run }) {
+  const [action, setAction] = useState("");
+  const [downloadError, setDownloadError] = useState("");
+  const available = item.missionActions || [];
+  const events = item.subsanationEvents || [];
+  const review = item.reportReviews?.at(-1);
+  const selected = available.includes(action) ? action : "";
+
+  async function download(response) {
+    setDownloadError("");
+    try {
+      const blob = await apiMissionResponseDocument(
+        token,
+        area,
+        item.id,
+        response.id,
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = response.attachment.name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setDownloadError(error.message);
+    }
+  }
+
+  return (
+    <div className="mission-actions">
+      {item.assignmentDueDate && !item.assigneeId && (
+        <p>Fecha prevista para el reparto: {item.assignmentDueDate}</p>
+      )}
+      {item.requirement && item.status === "EN_SUBSANACION" && (
+        <p>
+          <strong>Vencimiento de subsanación:</strong>{" "}
+          {item.requirement.dueDate}
+          {item.requirement.overdue ? " · Vencido" : ""}
+        </p>
+      )}
+      {events.length > 0 && (
+        <details open={item.status === "EN_SUBSANACION"}>
+          <summary>Requerimientos y respuestas</summary>
+          <ul>
+            {events.map((entry, index) => (
+              <li key={`${entry.cycle}-${index}`}>
+                <strong>
+                  {entry.kind === "REQUERIDA"
+                    ? "Solicitud de documentos"
+                    : entry.kind === "RESPUESTA"
+                      ? "Respuesta del solicitante"
+                      : documentDecisions[entry.decision]}
+                </strong>
+                {entry.detail && <p>{entry.detail}</p>}
+                {entry.reference && (
+                  <p>Referencia documental: {entry.reference}</p>
+                )}
+                {entry.attachment?.name && (
+                  <button type="button" onClick={() => download(entry)}>
+                    Descargar {entry.attachment.name}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          {downloadError && <p role="alert">{downloadError}</p>}
+        </details>
+      )}
+      {item.status === "INFORME_EN_AJUSTE" &&
+        review?.decision === "DEVUELTO" && (
+          <div className="local-confirmation">
+            <strong>{review.cause.label}</strong>
+            <p>{review.detail}</p>
+            <p>
+              Ajuste hasta {review.dueDate} · Constancia {review.evidence}
+            </p>
+          </div>
+        )}
+      {item.reportReviews?.length > 0 && (
+        <details>
+          <summary>Historial de verificación</summary>
+          <ul>
+            {item.reportReviews.map((entry, index) => (
+              <li key={`${entry.productId}-${index}`}>
+                <strong>
+                  {entry.decision === "DEVUELTO"
+                    ? entry.cause.label
+                    : entry.decision === "VERIFICADO"
+                      ? "Visto bueno"
+                      : "Corrección recibida"}
+                </strong>
+                {entry.detail && <p>{entry.detail}</p>}
+                {entry.evidence && <p>Constancia: {entry.evidence}</p>}
+                {entry.dueDate && (
+                  <p>
+                    Vencimiento de ajuste: {entry.dueDate}
+                    {entry.late ? " · Entregada fuera de plazo" : ""}
+                  </p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+      {item.dispatch && <p>Remisión registrada: {item.dispatch.evidence}</p>}
+      {item.archive && <p>Archivo registrado: {item.archive.reference}</p>}
+      {available.length > 0 && (
+        <>
+          <div className="mission-action-options">
+            {available.map((name) => (
+              <button
+                type="button"
+                key={name}
+                className="detail-button"
+                disabled={busy}
+                aria-pressed={selected === name}
+                onClick={() => setAction(selected === name ? "" : name)}
+              >
+                {actions[name]}
+              </button>
+            ))}
+          </div>
+          {selected && (
+            <MissionActionForm
+              key={selected}
+              action={selected}
+              item={item}
+              busy={busy}
+              onCommit={(payload) =>
+                run(
+                  item.id,
+                  () =>
+                    apiMissionAction(token, area, item.id, selected, payload),
+                  "Actuación de la misión registrada",
+                  () => setAction(""),
+                )
+              }
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function MissionActionForm({ action, item, busy, onCommit }) {
+  const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
+  const [outcome, setOutcome] = useState(item.executionOutcome || "COMPLETA");
+  const [error, setError] = useState("");
+  const [reading, setReading] = useState(false);
+  const policy = item.missionPolicyInfo;
+  const filePolicy = useFilePolicy();
+  const product = item.products?.at(-1);
+  const response = item.subsanationEvents?.findLast(
+    (entry) =>
+      entry.kind === "RESPUESTA" && entry.cycle === item.requirement?.cycle,
+  );
+  const reviewing = ["verificar-informe", "devolver-informe"].includes(action);
+  const attaching = ["responder-documentos", "entregar-informe"].includes(
+    action,
+  );
+
+  async function submit(event) {
+    event.preventDefault();
+    if (reading || busy) return;
+    const contents = new FormData(event.currentTarget);
+    const file = contents.get("file");
+    contents.delete("file");
+    const payload = { ...Object.fromEntries(contents), submissionId };
+    if (contents.has("confirmed")) payload.confirmed = true;
+    if (reviewing) payload.productId = product?.id;
+    if (action === "entregar-informe") {
+      payload.outcome = outcome;
+      if (item.status === "INFORME_EN_AJUSTE")
+        payload.previousProductId = item.reportReviews.at(-1).productId;
+    }
+    if (["responder-documentos", "resolver-documentos"].includes(action)) {
+      payload.cycle = item.requirement.cycle;
+      if (action === "resolver-documentos")
+        payload.responseId = response?.id || null;
+    }
+    setError("");
+    setReading(true);
+    try {
+      if (file?.size) {
+        payload.file = await readPdf(file, filePolicy.maxFileBytes);
+        if (action === "entregar-informe") payload.deliveryMode = "PDF";
+      }
+      onCommit(payload);
+    } catch (failure) {
+      setError(failure.message);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  return (
+    <form
+      className="mission-action-form"
+      aria-label={actions[action]}
+      onSubmit={submit}
+      onChange={() => setSubmissionId(newSubmissionId())}
+    >
+      {action === "verificar" && (
+        <>
+          <label className="check-field">
+            <input name="confirmed" type="checkbox" required />
+            Verifiqué línea, servicio, territorio y condiciones de reparto
+          </label>
+          <label>
+            Referencia de radicación SGDEA
+            <input
+              name="radiationReference"
+              maxLength={200}
+              required={policy.requiresSgdeaRadication}
+            />
+          </label>
+          {policy.requiresSgdeaNumber && (
+            <label>
+              Número de misión en SGDEA
+              <input name="officialNumber" required />
+            </label>
+          )}
+        </>
+      )}
+      {action === "avance" && (
+        <label>
+          Actuación realizada
+          <textarea name="observation" required maxLength={10000} />
+        </label>
+      )}
+      {action === "requerir-documentos" && (
+        <>
+          <label>
+            Información o documentos requeridos
+            <textarea name="detail" required maxLength={2000} />
+          </label>
+          <label>
+            Referencia de la comunicación, si existe
+            <input name="communication" maxLength={200} />
+          </label>
+        </>
+      )}
+      {action === "responder-documentos" && (
+        <label>
+          Aclaración
+          <textarea name="detail" maxLength={2000} />
+        </label>
+      )}
+      {attaching && (
+        <>
+          <label>
+            Referencia documental
+            <input name="reference" maxLength={200} />
+          </label>
+          <label>
+            Adjuntar PDF
+            <input type="file" name="file" accept="application/pdf,.pdf" />
+          </label>
+        </>
+      )}
+      {action === "resolver-documentos" && (
+        <>
+          <label>
+            Decisión
+            <select name="decision" defaultValue="" required>
+              <option value="">Seleccione</option>
+              {Object.entries(documentDecisions)
+                .filter(([id]) =>
+                  ["SUFICIENTE", "INSUFICIENTE"].includes(id)
+                    ? item.requirement.pendingResponse
+                    : item.requirement.overdue,
+                )
+                .map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
+            </select>
+          </label>
+          <label>
+            Fundamento
+            <textarea name="detail" required maxLength={2000} />
+          </label>
+        </>
+      )}
+      {action === "entregar-informe" && (
+        <>
+          <label>
+            Resultado del encargo
+            <select
+              value={outcome}
+              disabled={Boolean(item.executionOutcome)}
+              onChange={(event) => setOutcome(event.target.value)}
+            >
+              <option value="COMPLETA">Completo</option>
+              <option value="PARCIAL">Parcial</option>
+              <option value="INVIABLE">Inviable</option>
+            </select>
+          </label>
+          {outcome !== "COMPLETA" && (
+            <label>
+              Gestiones, labores pendientes y motivo
+              <textarea
+                name="outcomeDetail"
+                required
+                maxLength={2000}
+                defaultValue={item.executionEvidence || ""}
+              />
+            </label>
+          )}
+        </>
+      )}
+      {reviewing && (
+        <>
+          <p>
+            Versión {product?.version}
+            {policy.qualityRequiresExternalEvidence
+              ? " · Verificación mediante constancia externa"
+              : ""}
+          </p>
+          <label>
+            Constancia de verificación
+            <input name="evidence" required maxLength={200} />
+          </label>
+          {action === "verificar-informe" ? (
+            <label className="check-field">
+              <input type="checkbox" name="confirmed" required />
+              Confirmo el visto bueno de esta versión
+            </label>
+          ) : (
+            <>
+              <label>
+                Causal de devolución
+                <select required name="cause" defaultValue="">
+                  <option value="">Seleccione</option>
+                  {policy.causes.map((cause) => (
+                    <option key={cause.id} value={cause.id}>
+                      {cause.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Ajustes solicitados
+                <textarea name="detail" required maxLength={2000} />
+              </label>
+            </>
+          )}
+        </>
+      )}
+      {action === "remitir" && (
+        <label>
+          Comunicación oficial SGDEA
+          <input name="evidence" required maxLength={200} />
+        </label>
+      )}
+      {action === "archivar" && (
+        <label>
+          Expediente y constancia de archivo SGDEA
+          <input name="evidence" required maxLength={200} />
+        </label>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button className="primary-demo" type="submit" disabled={busy || reading}>
+        Confirmar
+      </button>
+    </form>
+  );
+}

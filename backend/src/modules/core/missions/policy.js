@@ -65,6 +65,8 @@ export function loadMissionPolicy(filename) {
     !Array.isArray(policy.reviewerFallbackRegions) ||
     (policy.status === "APROBADA" && policy.reviewerFallbackRegions.length) ||
     !Array.isArray(policy.fieldSpecialties) ||
+    (policy.fieldwork !== undefined &&
+      !["PENDIENTE", "CONSTANCIAS"].includes(policy.fieldwork)) ||
     !["CALENDARIO", "HABILES"].includes(terms.dayType) ||
     !["assignment", "documents", "adjustment", "field", "expert"].every(
       (key) =>

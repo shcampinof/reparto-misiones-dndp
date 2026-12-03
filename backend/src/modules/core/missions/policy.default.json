@@ -1,5 +1,5 @@
 {
-  "version": "AAJ-BORRADOR-2026-12-02-v1",
+  "version": "AAJ-BORRADOR-2026-12-02-v2",
   "status": "PROVISIONAL",
   "validFrom": "2026-12-02",
   "validTo": "2028-01-01",
@@ -46,6 +46,7 @@
   "reviewerFallbackRegions": ["BOGOTA"],
   "requireSgdeaForAssignment": false,
   "victimsQuality": "CONSTANCIA_EXTERNA",
+  "fieldwork": "CONSTANCIAS",
   "defaultTeams": {
     "INVESTIGACION": "DEFENSA_TECNICA",
     "VICTIMAS": "VICTIMAS"

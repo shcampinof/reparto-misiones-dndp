@@ -3,6 +3,12 @@ import { CAPABILITIES, hasCapability } from "../auth/capabilities.js";
 import { institutionalDate } from "../calendars/terms.js";
 import { enqueueNotice } from "../notifications/outbox.js";
 import {
+  actOnFieldwork,
+  closePendingExtension,
+  fieldworkActions,
+  fieldworkAvailable,
+} from "./fieldwork.js";
+import {
   assignMissionNumber,
   missionDeadline,
   missionError,
@@ -23,7 +29,12 @@ const executorStates = {
   archivar: ["REMITIDA_PENDIENTE_ARCHIVO"],
 };
 const ownerStates = { "responder-documentos": ["EN_SUBSANACION"] };
-const actionStates = { ...reviewStates, ...executorStates, ...ownerStates };
+const actionStates = {
+  ...reviewStates,
+  ...executorStates,
+  ...ownerStates,
+  ...Object.fromEntries(Object.entries(fieldworkActions).map(([action, { states }]) => [action, states])),
+};
 
 function context(request, item) {
   return {
@@ -58,9 +69,10 @@ function canReview(auth, request, item) {
 }
 
 function authorized(auth, request, item, action) {
-  if (Object.hasOwn(reviewStates, action))
+  const role = fieldworkActions[action]?.role;
+  if (Object.hasOwn(reviewStates, action) || role === "reviewer")
     return canReview(auth, request, item);
-  if (Object.hasOwn(ownerStates, action))
+  if (Object.hasOwn(ownerStates, action) || role === "owner")
     return auth.sub === request.ownerUserId && isParty(auth, request, item);
   const capability =
     request.area === "VICTIMAS"
@@ -122,6 +134,8 @@ export function projectMissionItem(target, request, item, auth, at) {
     !requirement.pendingResponse &&
     (!pastDeadline || policy.terms.allowLateResponses);
   const visible = (action) => {
+    if (Object.hasOwn(fieldworkActions, action))
+      return fieldworkAvailable(request, item, action, at);
     if (action === "responder-documentos") return canRespond;
     if (action === "resolver-documentos")
       return requirement?.pendingResponse || pastDeadline;
@@ -149,6 +163,13 @@ export function projectMissionItem(target, request, item, auth, at) {
     causes: reviewer ? policy.causes : [],
   };
   target.assignmentDueDate = request.assignmentDueDate;
+  target.fieldworkEvents = (item.fieldworkEvents || []).map((entry) => {
+    if (party || request.area !== "VICTIMAS" || entry.subject === "CAPACIDAD")
+      return entry;
+    const { detail, evidence, ...summary } = entry;
+    return summary;
+  });
+  target.maxExtensionDays = item.termSnapshot?.value;
   target.requirement = requirement
     ? {
         cycle: requirement.current.cycle,
@@ -539,6 +560,7 @@ export function createMissionWorkflow({
           "La corrección debe referirse al informe que se devolvió",
         );
       submitReport(request, item, payload, auth, at);
+      closePendingExtension(item, auth, at);
       if (review) {
         item.reportReviews.push({
           decision: "AJUSTE_ENTREGADO",
@@ -607,7 +629,8 @@ export function createMissionWorkflow({
   };
 
   function act(auth, area, itemId, action, payload) {
-    if (!Object.hasOwn(operations, action))
+    const isFieldwork = Object.hasOwn(fieldworkActions, action);
+    if (!isFieldwork && !Object.hasOwn(operations, action))
       throw missionError(
         404,
         "MISSION_ACTION_UNKNOWN",
@@ -651,7 +674,10 @@ export function createMissionWorkflow({
           "La etapa actual no permite la acción solicitada",
         );
       const at = clock();
-      operations[action]({ state, request, item, at, auth, payload, action });
+      const context = { state, request, item, at, auth, payload, action };
+      if (isFieldwork)
+        actOnFieldwork(context, { required, transition, executorRecipient });
+      else operations[action](context);
       item.missionSubmissions.push({ id, actor: auth.sub, fingerprint });
       state.audit.push({
         type: `AAJ_${action}`,

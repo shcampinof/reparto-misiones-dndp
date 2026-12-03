@@ -15,6 +15,41 @@ const actions = {
   "verificar-informe": "Dar visto bueno al informe",
   remitir: "Registrar remisión al solicitante",
   archivar: "Registrar archivo y cerrar",
+  "solicitar-prorroga": "Registrar solicitud de prórroga",
+  "registrar-decision-prorroga": "Registrar decisión de prórroga",
+  "solicitar-comision": "Registrar solicitud de comisión",
+  "verificar-comision": "Registrar verificación de comisión",
+  "registrar-citacion": "Registrar citación a audiencia",
+  "registrar-comparecencia": "Registrar resultado de audiencia",
+  "comunicar-falta-capacidad": "Registrar respuesta por falta de capacidad",
+};
+
+const fieldworkForms = {
+  "solicitar-prorroga": { detail: "Justificación", evidence: "Comunicación SGDEA al solicitante con copia al PAG regional", days: true },
+  "registrar-decision-prorroga": {
+    detail: "Fundamento de la decisión", evidence: "Constancia de decisión del OSNDP",
+    decisions: { CONCEDIDA: "Concedida", NEGADA: "Negada" },
+  },
+  "solicitar-comision": { detail: "Objeto, agenda, itinerario y coordinación previa", evidence: "Referencia de la solicitud en la herramienta institucional" },
+  "verificar-comision": {
+    detail: "Resultado de la verificación", evidence: "Constancia de verificación de requisitos",
+    decisions: { VERIFICADA: "Cumple requisitos", OBSERVADA: "Requiere corrección" },
+  },
+  "registrar-citacion": { evidence: "Referencia de la citación" },
+  "registrar-comparecencia": {
+    detail: "Resultado y soporte incorporado al expediente", evidence: "Constancia en el expediente SGDEA",
+    decisions: { REALIZADA: "Se realizó", NO_REALIZADA: "No se realizó" },
+  },
+  "comunicar-falta-capacidad": { detail: "Motivo y alternativas comunicadas", evidence: "Comunicación oficial al solicitante" },
+};
+
+const fieldworkLabels = {
+  PRORROGA: "Prórroga", COMISION: "Comisión", AUDIENCIA: "Audiencia", CAPACIDAD: "Capacidad",
+  SOLICITADA: "Solicitada", CONCEDIDA: "Concedida", NEGADA: "Negada",
+  TERMINADA_POR_ENTREGA: "Terminada por entrega de informe",
+  VERIFICADA: "Requisitos verificados", OBSERVADA: "Requiere corrección",
+  CITADA: "Citación registrada", REALIZADA: "Realizada", NO_REALIZADA: "No realizada",
+  COMUNICADA: "Respuesta comunicada",
 };
 
 const documentDecisions = {
@@ -197,6 +232,24 @@ export function MissionActions({ item, area, token, busy, run }) {
       )}
       {item.dispatch && <p>Remisión registrada: {item.dispatch.evidence}</p>}
       {item.archive && <p>Archivo registrado: {item.archive.reference}</p>}
+      {item.fieldworkEvents?.length > 0 && (
+        <details>
+          <summary>Historial de actuaciones complementarias</summary>
+          <ul>
+            {item.fieldworkEvents.map((entry) => (
+              <li key={entry.id}>
+                <strong>{fieldworkLabels[entry.subject]} · {fieldworkLabels[entry.decision]}</strong>
+                {entry.date && <p>{entry.date} · {entry.modality === "VIRTUAL" ? "Virtual" : "Presencial"}{entry.travelRequired && " · Requiere comisión"}</p>}
+                {entry.days && <p>Días solicitados: {entry.days}</p>}
+                {entry.originalDueDate && <p>Vencimiento original: {entry.originalDueDate}</p>}
+                {entry.dueDate && <p>Vencimiento registrado: {entry.dueDate}</p>}
+                {entry.detail && <p>{entry.detail}</p>}
+                {entry.evidence && <p>Constancia: {entry.evidence}</p>}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {available.length > 0 && (
         <>
           <div className="mission-action-options">
@@ -241,6 +294,7 @@ function MissionActionForm({ action, item, busy, onCommit }) {
   const [outcome, setOutcome] = useState(item.executionOutcome || "COMPLETA");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
+  const [decision, setDecision] = useState("");
   const policy = item.missionPolicyInfo;
   const filePolicy = useFilePolicy();
   const product = item.products?.at(-1);
@@ -249,6 +303,8 @@ function MissionActionForm({ action, item, busy, onCommit }) {
       entry.kind === "RESPUESTA" && entry.cycle === item.requirement?.cycle,
   );
   const reviewing = ["verificar-informe", "devolver-informe"].includes(action);
+  const fieldwork = fieldworkForms[action];
+  const extension = item.fieldworkEvents?.findLast(({ subject }) => subject === "PRORROGA");
   const attaching = ["responder-documentos", "entregar-informe"].includes(
     action,
   );
@@ -261,6 +317,8 @@ function MissionActionForm({ action, item, busy, onCommit }) {
     contents.delete("file");
     const payload = { ...Object.fromEntries(contents), submissionId };
     if (contents.has("confirmed")) payload.confirmed = true;
+    if (action === "registrar-citacion")
+      payload.travelRequired = contents.has("travelRequired");
     if (reviewing) payload.productId = product?.id;
     if (action === "entregar-informe") {
       payload.outcome = outcome;
@@ -453,6 +511,55 @@ function MissionActionForm({ action, item, busy, onCommit }) {
           Expediente y constancia de archivo SGDEA
           <input name="evidence" required maxLength={200} />
         </label>
+      )}
+      {fieldwork && (
+        <>
+          {fieldwork.decisions && (
+            <label>
+              Decisión
+              <select name="decision" value={decision} onChange={(event) => setDecision(event.target.value)} required>
+                <option value="">Seleccione</option>
+                {Object.entries(fieldwork.decisions).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </label>
+          )}
+          {(fieldwork.days || decision === "CONCEDIDA") && (
+            <label>
+              {fieldwork.days ? "Días solicitados" : "Días autorizados"}
+              <input name="days" type="number" min="1" max={fieldwork.days ? item.maxExtensionDays : extension?.days} required />
+            </label>
+          )}
+          {action === "registrar-citacion" && (
+            <>
+              <label>
+                Fecha de audiencia
+                <input name="date" type="date" required />
+              </label>
+              <label>
+                Modalidad
+                <select name="modality" required defaultValue="">
+                  <option value="">Seleccione</option>
+                  <option value="VIRTUAL">Virtual</option>
+                  <option value="PRESENCIAL">Presencial</option>
+                </select>
+              </label>
+              <label className="check-field">
+                <input name="travelRequired" type="checkbox" />
+                La audiencia presencial requiere desplazamiento fuera de la ciudad
+              </label>
+            </>
+          )}
+          {fieldwork.detail && (
+            <label>
+              {fieldwork.detail}
+              <textarea name="detail" required maxLength={2000} />
+            </label>
+          )}
+          <label>
+            {fieldwork.evidence}
+            <input name="evidence" required maxLength={200} />
+          </label>
+        </>
       )}
       {error && <p role="alert">{error}</p>}
       <button className="primary-demo" type="submit" disabled={busy || reading}>

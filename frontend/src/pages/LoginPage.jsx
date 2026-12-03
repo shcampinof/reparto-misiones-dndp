@@ -23,6 +23,7 @@ export default function LoginPage() {
   } = useAuth();
   const [area, setArea] = useState("INVESTIGACION");
   const [accounts, setAccounts] = useState([]);
+  const [unifiedMissions, setUnifiedMissions] = useState(null);
   const [selectedUserId, setSelectedUserId] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -34,16 +35,20 @@ export default function LoginPage() {
   useEffect(() => {
     if (institutional) return;
     apiDemoAccounts()
-      .then((data) => setAccounts(data.accounts || []))
+      .then((data) => {
+        setAccounts(data.accounts || []);
+        setUnifiedMissions(Boolean(data.unifiedMissions));
+      })
       .catch((requestError) => setError(requestError.message));
   }, [institutional]);
 
   const visible = useMemo(
-    () =>
-      accounts.filter(
-        (account) => account.area === area || account.area === "AMBAS",
-      ),
-    [accounts, area],
+    () => unifiedMissions
+      ? accounts
+      : accounts.filter(
+          (account) => account.area === area || account.area === "AMBAS",
+        ),
+    [accounts, area, unifiedMissions],
   );
 
   useEffect(() => {
@@ -100,7 +105,7 @@ export default function LoginPage() {
             <p>Gestión investigativa y pericial de la Defensoría del Pueblo</p>
           </div>
 
-          {!institutional && (
+          {!institutional && unifiedMissions === false && (
             <div
               className="area-tabs"
               role="tablist"
@@ -153,10 +158,12 @@ export default function LoginPage() {
                     </option>
                   ))}
                 </select>
-                <p className="field-help">
-                  Seleccione el perfil con el que desea ingresar a{" "}
-                  {AREA_LABELS[area]}.
-                </p>
+                {unifiedMissions === false && (
+                  <p className="field-help">
+                    Seleccione el perfil con el que desea ingresar a{" "}
+                    {AREA_LABELS[area]}.
+                  </p>
+                )}
               </>
             )}
 

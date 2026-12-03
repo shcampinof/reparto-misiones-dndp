@@ -60,6 +60,13 @@ const documentDecisions = {
   NO_VIABLE: "Elaborar informe con constancia de imposibilidad",
 };
 
+const intakeLabels = {
+  DEFENSA_TECNICA: "Penal · Defensa técnica",
+  ASUNTOS_PRIVADOS: "Civil · Asuntos privados",
+  ASUNTOS_PUBLICOS: "Asuntos públicos",
+  VICTIMAS: "Víctimas",
+};
+
 export function MissionClassification({ config, profile, value, onChange }) {
   const lines = config.lines.filter((line) => line.profile === profile);
   const line = lines.find((entry) => entry.id === value.line);
@@ -67,7 +74,7 @@ export function MissionClassification({ config, profile, value, onChange }) {
     <fieldset className="wizard-fields mission-classification">
       <legend>Clasificación de la misión</legend>
       <label>
-        Línea de trabajo
+        Tipo de misión
         <select
           required
           value={value.line || ""}
@@ -78,7 +85,7 @@ export function MissionClassification({ config, profile, value, onChange }) {
           <option value="">Seleccione</option>
           {lines.map((entry) => (
             <option key={entry.id} value={entry.id}>
-              {entry.label}
+              {intakeLabels[entry.id] || entry.label}
             </option>
           ))}
         </select>

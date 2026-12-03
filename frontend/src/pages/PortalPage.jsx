@@ -125,24 +125,29 @@ export default function PortalPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [areaViews, setAreaViews] = useState({});
+  const [showLegacy, setShowLegacy] = useState(false);
   const [detail, setDetail] = useState(null);
-  const tray = areaViews[area]?.tray || "";
-  const filters = areaViews[area]?.filters || {};
+  const unified = Boolean(
+    data?.missionWorkflow || data?.requests.some((request) => request.mission),
+  );
+  const inboxKey = unified ? (showLegacy ? "ANTERIORES" : "AAJ") : area;
+  const tray = areaViews[inboxKey]?.tray || "";
+  const filters = areaViews[inboxKey]?.filters || {};
   const setFilters = (update) =>
     setAreaViews((current) => ({
       ...current,
-      [area]: {
-        ...current[area],
+      [inboxKey]: {
+        ...current[inboxKey],
         filters:
           typeof update === "function"
-            ? update(current[area]?.filters || {})
+            ? update(current[inboxKey]?.filters || {})
             : update,
       },
     }));
   const setTray = (value) =>
     setAreaViews((current) => ({
       ...current,
-      [area]: { ...current[area], tray: value },
+      [inboxKey]: { ...current[inboxKey], tray: value },
     }));
   const [intakeProfile, setIntakeProfile] = useState("");
   const detailOpenerRef = useRef(null);
@@ -182,7 +187,7 @@ export default function PortalPage() {
 
   useEffect(() => {
     setDetail(null);
-  }, [area]);
+  }, [inboxKey]);
 
   useEffect(() => {
     if (!detail) return undefined;
@@ -242,9 +247,6 @@ export default function PortalPage() {
       </div>
     );
 
-  const unified = Boolean(
-    data.missionWorkflow || data.requests.some((request) => request.mission),
-  );
   const missionIntake = data.missionWorkflow?.active
     ? data.missionWorkflow
     : null;
@@ -259,9 +261,12 @@ export default function PortalPage() {
       ? intakeProfile
       : intakeProfiles[0]
     : area;
-  const requests = unified
-    ? data.requests
-    : data.requests.filter((request) => request.area === area);
+  const legacyCount = unified
+    ? data.requests.filter((request) => !request.mission).length
+    : 0;
+  const requests = data.requests.filter((request) =>
+    unified ? Boolean(request.mission) !== showLegacy : request.area === area,
+  );
   const trayCounts = Object.fromEntries(
     TRAYS.map(({ id }) => [
       id,
@@ -306,6 +311,10 @@ export default function PortalPage() {
   const isAdmin = profileHas(profile, "ADMINISTRAR_PLATAFORMA", area);
   const taskDescription = isAdmin
     ? "Consulte la operación técnica y el estado del sistema."
+    : unified &&
+        (profileHas(profile, CAPABILITIES.APPROVE_INVESTIGATION, area) ||
+          profileHas(profile, CAPABILITIES.APPROVE_VICTIMS, area))
+      ? "Verifique las misiones antes del reparto y revise los informes de su ámbito."
     : profileHas(profile, CAPABILITIES.APPROVE_INVESTIGATION, area)
       ? "Revise informes y siga los encargos de su ámbito."
       : profileHas(profile, CAPABILITIES.APPROVE_VICTIMS, area)
@@ -418,14 +427,16 @@ export default function PortalPage() {
               <summary>Nueva misión de trabajo</summary>
               {intakeProfiles.length > 1 && (
                 <label className="mission-profile">
-                  Datos del encargo
+                  Ámbito autorizado para radicar
                   <select
                     value={creationArea}
                     onChange={(event) => setIntakeProfile(event.target.value)}
                   >
                     {intakeProfiles.map((target) => (
                       <option key={target} value={target}>
-                        {AREA_META[target].label}
+                        {target === "VICTIMAS"
+                          ? "Atención y representación de víctimas"
+                          : "Defensa y representación judicial"}
                       </option>
                     ))}
                   </select>
@@ -452,7 +463,7 @@ export default function PortalPage() {
               )}
             </details>
           )}
-          {!missionIntake &&
+          {!data.missionWorkflow &&
             Object.keys(AREA_META).map((target) => {
               const canCreate =
                 data.allowedAreas.includes(target) &&
@@ -525,10 +536,11 @@ export default function PortalPage() {
             </section>
           )}
 
-          <div className="workspace-tools" aria-label="Consultas del área">
+          <div className="workspace-tools" aria-label="Consultas">
             <details className="workspace-disclosure">
               <summary>
-                Resumen del área · {dashboard.requestCount} solicitudes
+                {unified ? "Resumen de misiones" : "Resumen del área"} ·{" "}
+                {dashboard.requestCount} solicitudes
               </summary>
               <dl className="demo-kpis">
                 <Kpi
@@ -563,12 +575,12 @@ export default function PortalPage() {
                   <summary>Seguimiento operativo</summary>
                   <InvestigationRoleWorkspace
                     profile={profile}
-                    requests={requests}
+                    requests={unified ? data.requests : requests}
                   />
                 </details>
               )}
             <ServiceCatalog
-              area={area}
+              area={unified ? "COMUN" : area}
               services={data.serviceCatalog?.services || []}
               specialties={data.serviceCatalog?.specialties || []}
             />
@@ -577,7 +589,7 @@ export default function PortalPage() {
                 <details className="workspace-disclosure">
                   <summary>Control y exportación</summary>
                   <InvestigationControl
-                    requests={requests}
+                    requests={unified ? data.requests : requests}
                     token={token}
                     catalogs={data.catalogs}
                   />
@@ -593,8 +605,21 @@ export default function PortalPage() {
           >
             <div className="section-title">
               <div>
-                <h2 id="inbox-title">Solicitudes y encargos</h2>
+                <h2 id="inbox-title">
+                  {showLegacy && unified
+                    ? "Expedientes anteriores"
+                    : "Solicitudes y encargos"}
+                </h2>
               </div>
+              {(legacyCount > 0 || showLegacy) && (
+                <button
+                  type="button"
+                  className="detail-button"
+                  onClick={() => setShowLegacy((current) => !current)}
+                >
+                  {showLegacy ? "Volver a misiones AAJ-PXX" : "Ver expedientes anteriores"}
+                </button>
+              )}
               <span>
                 {requests.length} solicitudes ·{" "}
                 {requests.reduce((n, r) => n + r.items.length, 0)} encargos en
@@ -649,7 +674,7 @@ export default function PortalPage() {
               </div>
             )}
             <div className="request-grid">
-              {data.requests.map((request) => (
+              {requests.map((request) => (
                 <RequestCard
                   key={request.id}
                   request={request}
@@ -1081,7 +1106,8 @@ function ServiceCatalog({ area, services, specialties }) {
   const names = new Map(
     specialties.map((specialty) => [specialty.id, specialty.name]),
   );
-  const areaServices = services.filter((service) => service.area === area);
+  const areaServices =
+    area === "COMUN" ? services : services.filter((service) => service.area === area);
   const filtered = areaServices.filter((service) =>
     normalize(
       `${service.name} ${service.specialtyIds.map((id) => names.get(id)).join(" ")}`,
@@ -1190,7 +1216,7 @@ function InvestigationForm({
   const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
   const steps = [
     "Solicitante",
-    "Proceso",
+    missionIntake ? "Clasificación y proceso" : "Proceso",
     "Necesidad",
     "Servicios",
     "Confirmación",
@@ -1361,7 +1387,9 @@ function InvestigationForm({
           "Identifique el proceso. Si usa SPOA, conserve sus 21 dígitos, incluidos los ceros iniciales.",
           "Describa hechos, hipótesis y labores. Complete los datos que correspondan al enfoque y prioridad elegidos.",
           "Seleccione los servicios, su cobertura y los soportes. Cada servicio tendrá seguimiento independiente.",
-          "Compruebe los datos y soportes. Al radicar se intentará el reparto de cada servicio.",
+          missionIntake
+            ? "Compruebe los datos y soportes. La misión se enviará a verificación regional antes del reparto."
+            : "Compruebe los datos y soportes. Al radicar se intentará el reparto de cada servicio.",
         ]}
       />
       <WizardFailure error={failure} />
@@ -1784,7 +1812,13 @@ function InvestigationForm({
 
 function VictimsForm({ catalogs, profile, token, run, busy, missionIntake }) {
   const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
-  const steps = ["RJV", "Proceso", "Personas", "Servicios", "Confirmación"];
+  const steps = [
+    "RJV",
+    missionIntake ? "Clasificación y proceso" : "Proceso",
+    "Personas",
+    "Servicios",
+    "Confirmación",
+  ];
   const [step, setRawStep] = useState(0);
   const [maxStep, setMaxStep] = useState(0);
   const [failure, setFailure] = useState(null);
@@ -1967,7 +2001,9 @@ function VictimsForm({ catalogs, profile, token, run, busy, missionIntake }) {
           "Identifique el proceso y complete el F163 según el caso. Indique la audiencia si está programada.",
           "Registre las personas, sus núcleos familiares y los datos de contacto. Complete los antecedentes y datos financieros que correspondan.",
           "Seleccione los peritajes, cobertura y soportes. El F163 debe acompañar el envío a revisión del PAG.",
-          "Revise personas, servicios y documentos. La aprobación del PAG ocurre antes del reparto pericial.",
+          missionIntake
+            ? "Revise personas, servicios y documentos. La misión se enviará a verificación regional antes del reparto."
+            : "Revise personas, servicios y documentos. La aprobación del PAG ocurre antes del reparto pericial.",
         ]}
       />
       <WizardFailure error={failure} />

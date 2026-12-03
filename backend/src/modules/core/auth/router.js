@@ -20,6 +20,7 @@ export function createAuthRouter({
   router.get("/demo-accounts", (_req, res) => {
     res.json({
       banner: "Entorno de presentación — información no institucional",
+      unifiedMissions: Boolean(config.missionPolicy),
       accounts: authService.listDemoAccounts(),
     });
   });

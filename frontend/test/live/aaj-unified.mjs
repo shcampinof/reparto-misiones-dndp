@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+
+const testUrl = process.argv[2];
+assert.ok(testUrl, "Indique la URL de SIGIP-DP de pruebas");
+const ready = await fetch(new URL("/api/ready", testUrl)).then((response) =>
+  response.json(),
+);
+assert.equal(ready.checks.persistence, "oracle-transactional");
+const browser = await chromium.launch({ headless: true });
+
+try {
+  for (const profile of [
+    {
+      account: "demo-defensor",
+      classifications: ["DEFENSA_TECNICA", "ASUNTOS_PRIVADOS", "ASUNTOS_PUBLICOS"],
+      line: "ASUNTOS_PRIVADOS",
+      caseLabel: "Radicado judicial",
+    },
+    {
+      account: "demo-rjv",
+      classifications: ["VICTIMAS"],
+      line: "VICTIMAS",
+      caseLabel: "Identificador o radicado",
+    },
+  ]) {
+    const page = await browser.newPage();
+    try {
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(testUrl);
+      await page.getByRole("option", { name: /Representante judicial de víctimas/i }).waitFor({ state: "attached" });
+      assert.equal(await page.getByRole("tablist", { name: "Seleccione el área de trabajo" }).count(), 0);
+      await page.getByLabel("Perfil de acceso").selectOption(profile.account);
+      const loaded = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/demo/bootstrap" && response.ok());
+      await page.getByRole("button", { name: "Ingresar al portal" }).click();
+      const { requests, missionWorkflow } = await (await loaded).json();
+      assert.equal(missionWorkflow.active, true);
+      await page.getByRole("heading", { name: "Misiones de trabajo", exact: true }).waitFor();
+      assert.equal(await page.getByRole("navigation", { name: "Cambiar área" }).count(), 0);
+      assert.equal(await page.locator("#bandeja .request-card").count(), requests.filter((item) => item.mission).length);
+      const older = requests.filter((item) => !item.mission).length;
+      if (older) {
+        await page.getByRole("button", { name: "Ver expedientes anteriores" }).click();
+        await page.getByRole("heading", { name: "Expedientes anteriores", exact: true }).waitFor();
+        assert.equal(await page.locator("#bandeja .request-card").count(), older);
+        await page.getByRole("button", { name: "Volver a misiones AAJ-PXX" }).click();
+      }
+      const entry = page.locator(".intake-entry > summary");
+      assert.equal(await entry.count(), 1);
+      assert.equal(await entry.innerText(), "Nueva misión de trabajo");
+      await entry.click();
+      await page.getByRole("button", { name: "Siguiente", exact: true }).click();
+      const types = page.getByLabel("Tipo de misión");
+      assert.deepEqual(await types.locator('option[value]:not([value=""])').evaluateAll((options) => options.map((option) => option.value)), profile.classifications);
+      await types.selectOption(profile.line);
+      await page.getByLabel("Materia de la actuación").selectOption("CIVIL");
+      await page.getByLabel(profile.caseLabel, { exact: true }).waitFor();
+      assert.deepEqual(errors, []);
+      console.log(`${profile.account}: acceso único, bandeja AAJ-PXX y clasificación verificados en navegador.`);
+    } finally {
+      await page.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

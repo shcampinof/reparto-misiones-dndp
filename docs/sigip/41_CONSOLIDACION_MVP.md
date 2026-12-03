@@ -220,3 +220,9 @@ La política `fieldwork: CONSTANCIAS` habilita el registro de actuaciones comple
 ### Ramas
 
 GitHub mostraba 11 ramas al verificar. `main` y otras cuatro ramas históricas eran ancestros directos de la rama de Linux. Tres ramas tenían parches equivalentes ya incorporados. `feat/cierre-funcional-pre-oracle` y `feat/persistencia-dual-oracle` conservaban cambios propios que requieren cotejo antes de archivarse. Conviene usar `codex/oracle-linux-development` como única línea activa de desarrollo y conservar `main` como referencia de integración. La revisión fue de solo lectura.
+
+## v0.5 — Acceso y bandeja AAJ-PXX en la IP de pruebas
+
+**Fecha** 3 de diciembre de 2026. Nginx publica `oracle-relacional-003-aaj-portal-pruebas`. El acceso de pruebas lista los perfiles autorizados en un único selector. La bandeja abre con las misiones AAJ-PXX. El control **Ver expedientes anteriores** conserva acceso a los trámites previos con sus propias reglas y permisos. La clasificación de nuevas misiones indica Penal, Civil, Víctimas o Asuntos públicos según la línea y los permisos disponibles. La materia jurídica sigue determinando si se requiere SPOA o radicado.
+
+El cambio corresponde a la presentación y a la localización de expedientes. La política de reparto y la persistencia de Oracle se conservan. Se validaron los perfiles sintéticos de defensor y representante judicial mediante [la prueba de navegador](../../frontend/test/live/aaj-unified.mjs) ejecutada en Linux sobre la URL de Nginx. La regresión con Oracle cerró `MT2026-00009` y verificó subsanación documental, devolución de informe, versión corregida y constancias. El despliegue conserva un frontend versionado y respaldo para reversión.

@@ -17,6 +17,7 @@ const actions = {
   archivar: "Registrar archivo y cerrar",
   "solicitar-prorroga": "Registrar solicitud de prórroga",
   "registrar-decision-prorroga": "Registrar decisión de prórroga",
+  "asentar-decision-prorroga": "Asentar decisión en el Control de Misiones",
   "solicitar-comision": "Registrar solicitud de comisión",
   "verificar-comision": "Registrar verificación de comisión",
   "registrar-citacion": "Registrar citación a audiencia",
@@ -30,6 +31,7 @@ const fieldworkForms = {
     detail: "Fundamento de la decisión", evidence: "Constancia de decisión del OSNDP",
     decisions: { CONCEDIDA: "Concedida", NEGADA: "Negada" },
   },
+  "asentar-decision-prorroga": { evidence: "Referencia del Control de Misiones de Trabajo" },
   "solicitar-comision": { detail: "Objeto, agenda, itinerario y coordinación previa", evidence: "Referencia de la solicitud en la herramienta institucional" },
   "verificar-comision": {
     detail: "Resultado de la verificación", evidence: "Constancia de verificación de requisitos",
@@ -46,6 +48,9 @@ const fieldworkForms = {
 const fieldworkLabels = {
   PRORROGA: "Prórroga", COMISION: "Comisión", AUDIENCIA: "Audiencia", CAPACIDAD: "Capacidad",
   SOLICITADA: "Solicitada", CONCEDIDA: "Concedida", NEGADA: "Negada",
+  CONCEDIDA_POR_OSNDP: "Concedida por el OSNDP · Pendiente de registro regional",
+  NEGADA_POR_OSNDP: "Negada por el OSNDP · Pendiente de registro regional",
+  DECISION_ASENTADA: "Decisión asentada",
   TERMINADA_POR_ENTREGA: "Terminada por entrega de informe",
   VERIFICADA: "Requisitos verificados", OBSERVADA: "Requiere corrección",
   CITADA: "Citación registrada", REALIZADA: "Realizada", NO_REALIZADA: "No realizada",
@@ -320,6 +325,7 @@ export function MissionActions({ item, area, token, busy, run }) {
                 {entry.days && <p>Días solicitados: {entry.days}</p>}
                 {entry.originalDueDate && <p>Vencimiento original: {entry.originalDueDate}</p>}
                 {entry.dueDate && <p>Vencimiento registrado: {entry.dueDate}</p>}
+                {entry.proposedDueDate && <p>Vencimiento según la decisión: {entry.proposedDueDate}</p>}
                 {entry.detail && <p>{entry.detail}</p>}
                 {entry.evidence && <p>Constancia: {entry.evidence}</p>}
               </li>
@@ -394,6 +400,7 @@ function MissionActionForm({ action, item, busy, onCommit }) {
     contents.delete("file");
     const payload = { ...Object.fromEntries(contents), submissionId };
     if (contents.has("confirmed")) payload.confirmed = true;
+    if (action === "asentar-decision-prorroga") payload.decisionId = extension.id;
     if (action === "registrar-citacion")
       payload.travelRequired = contents.has("travelRequired");
     if (reviewing) payload.productId = product?.id;

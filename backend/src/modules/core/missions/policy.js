@@ -70,6 +70,8 @@ export function loadMissionPolicy(filename) {
     (policy.operationalTiming !== undefined &&
       typeof policy.operationalTiming !== "boolean") ||
     (policy.operationalTiming && terms.dayType !== "HABILES") ||
+    (policy.regionalExtensionRecord !== undefined &&
+      typeof policy.regionalExtensionRecord !== "boolean") ||
     (policy.victimIntakeTerritories !== undefined &&
       (!Array.isArray(policy.victimIntakeTerritories) ||
         policy.victimIntakeTerritories.some(

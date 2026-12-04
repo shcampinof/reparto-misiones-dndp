@@ -1,5 +1,5 @@
 {
-  "version": "AAJ-BORRADOR-2026-12-02-v3",
+  "version": "AAJ-BORRADOR-2026-12-02-v4",
   "status": "PROVISIONAL",
   "validFrom": "2026-12-02",
   "validTo": "2028-01-01",
@@ -48,6 +48,7 @@
   "victimsQuality": "CONSTANCIA_EXTERNA",
   "fieldwork": "CONSTANCIAS",
   "operationalTiming": true,
+  "regionalExtensionRecord": true,
   "victimIntakeTerritories": ["ATLANTICO"],
   "defaultTeams": {
     "INVESTIGACION": "DEFENSA_TECNICA",

@@ -9,6 +9,7 @@ const travelStages = [...execution, ...hearingStage];
 export const fieldworkActions = {
   "solicitar-prorroga": { role: "executor", states: execution },
   "registrar-decision-prorroga": { role: "owner", states: [...execution, "EN_SUBSANACION"] },
+  "asentar-decision-prorroga": { role: "reviewer", states: [...execution, "EN_SUBSANACION"] },
   "solicitar-comision": { role: "executor", states: travelStages },
   "verificar-comision": { role: "reviewer", states: travelStages },
   "registrar-citacion": { role: "executor", states: hearingStage },
@@ -19,6 +20,9 @@ export const fieldworkActions = {
 const eventsOf = (item) => item.fieldworkEvents || [];
 const latest = (item, subject) => eventsOf(item).findLast((entry) => entry.subject === subject);
 const pending = (entry) => entry?.decision === "SOLICITADA";
+const awaitsRegionalRecord = (entry) => ["CONCEDIDA_POR_OSNDP", "NEGADA_POR_OSNDP"].includes(entry?.decision);
+const usesRegionalRecord = (request) =>
+  request.area === "INVESTIGACION" && request.missionPolicy.regionalExtensionRecord === true;
 
 export function fieldworkAvailable(request, item, action, at) {
   if (request.missionPolicy.fieldwork !== "CONSTANCIAS") return false;
@@ -30,6 +34,7 @@ export function fieldworkAvailable(request, item, action, at) {
     case "solicitar-prorroga":
       return !extension && item.dueDate > institutionalDate(at) && item.executionOutcome !== "INVIABLE";
     case "registrar-decision-prorroga": return pending(extension);
+    case "asentar-decision-prorroga": return usesRegionalRecord(request) && awaitsRegionalRecord(extension);
     case "solicitar-comision":
       return !pending(travel) && (item.status === "EN_EJECUCION"
         ? item.executionOutcome !== "INVIABLE"
@@ -50,7 +55,7 @@ function append(item, { auth, at, ...data }) {
 
 export function closePendingExtension(item, auth, at) {
   const extension = latest(item, "PRORROGA");
-  if (pending(extension)) append(item, {
+  if (pending(extension) || awaitsRegionalRecord(extension)) append(item, {
     auth, at, subject: "PRORROGA", decision: "TERMINADA_POR_ENTREGA", relatedId: extension.id,
   });
 }
@@ -80,6 +85,7 @@ export function actOnFieldwork({ state, request, item, at, auth, payload, action
       const extension = latest(item, "PRORROGA");
       const decision = choice(payload.decision, ["CONCEDIDA", "NEGADA"], "Seleccione la decisión comunicada por el OSNDP");
       const detail = required(payload.detail, "Fundamento de la decisión");
+      let dueDate = item.dueDate;
       if (decision === "CONCEDIDA") {
         const days = Number(payload.days);
         if (!Number.isSafeInteger(days) || days < 1 || days > extension.days)
@@ -99,9 +105,23 @@ export function actOnFieldwork({ state, request, item, at, auth, payload, action
             "MISSION_JUDICIAL_DEADLINE",
             "La prórroga superaría el vencimiento registrado de la orden judicial",
           );
-        item.dueDate = extendedDueDate;
+        dueDate = extendedDueDate;
       }
-      append(item, { ...event, subject: "PRORROGA", decision, relatedId: extension.id, detail, dueDate: item.dueDate });
+      if (usesRegionalRecord(request)) {
+        append(item, { ...event, subject: "PRORROGA", decision: `${decision}_POR_OSNDP`, relatedId: extension.id, detail, proposedDueDate: dueDate });
+        return;
+      }
+      item.dueDate = dueDate;
+      append(item, { ...event, subject: "PRORROGA", decision, relatedId: extension.id, detail, dueDate });
+      notify("AAJ_PRORROGA_DECIDIDA", executorRecipient(state, item));
+      return;
+    }
+    case "asentar-decision-prorroga": {
+      const decision = latest(item, "PRORROGA");
+      if (payload.decisionId !== decision.id)
+        throw missionError(409, "MISSION_EXTENSION_CHANGED", "La decisión de prórroga cambió");
+      item.dueDate = decision.proposedDueDate;
+      append(item, { ...event, subject: "PRORROGA", decision: "DECISION_ASENTADA", relatedId: decision.id, dueDate: item.dueDate });
       notify("AAJ_PRORROGA_DECIDIDA", executorRecipient(state, item));
       return;
     }

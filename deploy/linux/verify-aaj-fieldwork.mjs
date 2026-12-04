@@ -51,7 +51,16 @@ assert.equal(extension.dueDate, assigned.dueDate);
 await act(executor, "solicitar-prorroga", { days: 1, evidence, detail }, 409);
 await act(pag, "registrar-decision-prorroga", { days: 1, decision: "CONCEDIDA", evidence, detail }, 403);
 await act(owner, "registrar-decision-prorroga", { days: 4, decision: "CONCEDIDA", evidence, detail }, 400);
-const extended = (await act(owner, "registrar-decision-prorroga", { days: 1, decision: "CONCEDIDA", evidence, detail })).items[0];
+const decision = (await act(owner, "registrar-decision-prorroga", { days: 1, decision: "CONCEDIDA", evidence, detail })).items[0];
+let extended = decision;
+if (decision.fieldworkEvents.at(-1).decision === "CONCEDIDA_POR_OSNDP") {
+  const decisionId = decision.fieldworkEvents.at(-1).id;
+  assert.equal(decision.dueDate, assigned.dueDate);
+  await act(owner, "asentar-decision-prorroga", { decisionId, evidence }, 403);
+  await act(pag, "asentar-decision-prorroga", { decisionId: decisionId - 1, evidence }, 409);
+  extended = (await act(pag, "asentar-decision-prorroga", { decisionId, evidence })).items[0];
+  assert.equal(extended.fieldworkEvents.at(-1).decision, "DECISION_ASENTADA");
+}
 assert.ok(extended.dueDate > assigned.dueDate);
 assert.equal(extended.fieldworkEvents[0].originalDueDate, assigned.dueDate);
 
@@ -72,6 +81,7 @@ const civilAct = perform(civil.items[0]);
 const civilVerified = await civilAct(pag, "verificar", { confirmed: true });
 console.log(`Misión civil sintética de prueba de capacidad ${civilVerified.displayNumber}`);
 assert.equal(civilVerified.items[0].status, "PENDIENTE_EXCEPCION");
+await civilAct(pag, "verificar", { confirmed: true }, 409);
 await civilAct(owner, "comunicar-falta-capacidad", { evidence, detail }, 403);
 await civilAct(pag, "comunicar-falta-capacidad", { evidence, detail });
 

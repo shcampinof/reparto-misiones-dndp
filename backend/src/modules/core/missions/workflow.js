@@ -15,7 +15,7 @@ import {
 } from "./policy.js";
 
 const reviewStates = {
-  verificar: ["PENDIENTE_VERIFICACION", "PENDIENTE_EXCEPCION"],
+  verificar: ["PENDIENTE_VERIFICACION"],
   "devolver-informe": ["INFORME_ENTREGADO"],
   "verificar-informe": ["INFORME_ENTREGADO"],
 };
@@ -90,6 +90,13 @@ export function canReadMissionItem(auth, request, item) {
     isParty(auth, request, item) ||
     canReview(auth, request, item)
   );
+}
+
+export function canReadReleasedMissionProduct(auth, request, item, product) {
+  return !request.missionPolicy ||
+    auth.sub !== request.ownerUserId ||
+    Boolean(auth.executorId && auth.executorId === item.assigneeId) ||
+    Boolean(product && item.dispatch?.productId === product.id);
 }
 
 export function canReadReservedMissionReport(auth, request, item, product) {

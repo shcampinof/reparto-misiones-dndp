@@ -226,3 +226,21 @@ GitHub mostraba 11 ramas al verificar. `main` y otras cuatro ramas históricas e
 **Fecha** 3 de diciembre de 2026. Nginx publica `oracle-relacional-003-aaj-portal-pruebas`. El acceso de pruebas lista los perfiles autorizados en un único selector. La bandeja abre con las misiones AAJ-PXX. El control **Ver expedientes anteriores** conserva acceso a los trámites previos con sus propias reglas y permisos. La clasificación de nuevas misiones indica Penal, Civil, Víctimas o Asuntos públicos según la línea y los permisos disponibles. La materia jurídica sigue determinando si se requiere SPOA o radicado.
 
 El cambio corresponde a la presentación y a la localización de expedientes. La política de reparto y la persistencia de Oracle se conservan. Se validaron los perfiles sintéticos de defensor y representante judicial mediante [la prueba de navegador](../../frontend/test/live/aaj-unified.mjs) ejecutada en Linux sobre la URL de Nginx. La regresión con Oracle cerró `MT2026-00009` y verificó subsanación documental, devolución de informe, versión corregida y constancias. El despliegue conserva un frontend versionado y respaldo para reversión.
+
+## v0.6 — Primer corte de respuestas funcionales AAJ-PXX
+
+**Fecha** 4 de diciembre de 2026. **Base del servidor** `fbdeaaa`. La política provisional v3 incorpora los términos y condiciones de reparto confirmados en los puntos 1–3 de Investigación. Las modificaciones del Draw.io se limitan a las anotaciones de las páginas 2, 3 y 5 en la copia editada por el usuario.
+
+- RN-COM-040–044 y RN-COM-050–058. Recepción ordinaria con plazo de tres días hábiles. Recepción por protección de derechos humanos u orden judicial con referencia y sello de atención inmediata. La bandeja prioriza esos encargos y conserva la verificación regional antes de asignar.
+- Desde la asignación se aplican 25 hábiles para campo y utilidad pública, 45 para pericias y la fecha inferior de una orden judicial con soporte. Se conserva el término general de referencia. Una prórroga administrativa no puede superar la fecha judicial registrada.
+- La ventana de una novedad entra en vigencia 25 o 45 hábiles antes del inicio, según la labor. El motor conserva la causa de exclusión y la versión del registro de novedades. Una fecha final, si se indica, se incluye en el bloqueo. Los encargos asignados conservan su condición y las solicitudes anteriores conservan su política.
+- RN-VIC-031/038. Atlántico se ofrece como territorio de solicitud en AAJ-PXX. La cobertura depende de la habilitación de cada perito y la verificación del encargo exige alcance regional. Queda pendiente la decisión Atlántico frente a Caribe.
+- El circuito de suplencia en prórrogas, la facultad de designación por falta de capacidad, los formatos de control y las matrices de Víctimas siguen documentados para ratificación.
+
+### Configuración de novedades y verificación
+
+La opción `AAJ_NOVELTIES_PATH` admite un archivo JSON privado con `version` y `entries`. Cada entrada identifica `professionalId`, `reference` del acto o soporte, `startsOn` y `endsOn` en formato AAAA-MM-DD. Una fecha final desconocida se representa con `null`. El archivo debe incluir las novedades que la fuente autorizada haya identificado como aplicables. Se carga al iniciar el servicio. Sin archivo, el reparto conserva las comprobaciones de disponibilidad ya existentes y la lista de novedades programadas está vacía.
+
+La [prueba Oracle del corte](../../backend/test/oracle/aaj-terms-live.mjs) lee la configuración de desarrollo en el servidor. Usa roles y datos sintéticos, prueba el reparto con las ventanas 25/45 y el registro de Atlántico con alcance regional, y revierte la transacción antes de terminar. La comprobación de navegador [AAJ-PXX](../../frontend/test/live/aaj-unified.mjs) verifica los controles de prioridad y el selector de territorio desde la IP publicada. Se reutiliza el esquema Oracle 003.
+
+**Estado de preparación**. Cambios y comprobación de sintaxis listos. El despliegue y la verificación en Linux requieren acceso SSH por la VPN institucional.

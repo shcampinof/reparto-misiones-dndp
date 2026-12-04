@@ -163,6 +163,10 @@ export function projectMissionItem(target, request, item, auth, at) {
     causes: reviewer ? policy.causes : [],
   };
   target.assignmentDueDate = request.assignmentDueDate;
+  target.assignmentPriority = request.missionUrgency?.type || null;
+  target.assignmentDueAt = request.assignmentDueAt || null;
+  if (reviewer && request.missionUrgency)
+    target.assignmentPriorityReference = request.missionUrgency.reference;
   target.fieldworkEvents = (item.fieldworkEvents || []).map((entry) => {
     if (party || request.area !== "VICTIMAS" || entry.subject === "CAPACIDAD")
       return entry;
@@ -171,14 +175,20 @@ export function projectMissionItem(target, request, item, auth, at) {
   });
   target.maxExtensionDays = item.termSnapshot?.value;
   if (item.dueDate && item.assigneeId) {
-    const hearingDate = request.caseData?.hearingApplies && request.caseData.hearingDate;
+    const hearingDate =
+      request.caseData?.hearingApplies && request.caseData.hearingDate;
     target.missionTerm = {
       dueDate: item.dueDate,
       dayType: item.termSnapshot.dayType,
       policyVersion: item.termSnapshot.version,
-      hearingConflict: !item.firstSubmittedAt && hearingDate >= institutionalDate(at) && hearingDate < item.dueDate
-        ? hearingDate
-        : null,
+      source: item.termSnapshot.source || "TERMINO_GENERAL",
+      standardDueDate: item.termSnapshot.standardDueDate || null,
+      hearingConflict:
+        !item.firstSubmittedAt &&
+        hearingDate >= institutionalDate(at) &&
+        hearingDate < item.dueDate
+          ? hearingDate
+          : null,
     };
   }
   target.requirement = requirement

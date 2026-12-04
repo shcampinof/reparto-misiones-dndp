@@ -182,3 +182,20 @@ El Control de Misiones debe poder reconstruir cada hito con fecha, origen, respo
 | Operación regional y seguimiento | Especificar registro diario regional y consolidación nacional, acceso de supervisión por alcance, informes agregados y fuente oficial de cada indicador. Definir cómo registrar comité de seguimiento y acta SQ-F14, cadena de custodia, contactos protegidos y comisiones según aplique. |
 
 La ficha de decisiones, el contraste de las fuentes complementarias, la matriz de 32 HU y los criterios de aceptación están en [42 — Trazabilidad y backlog de transición](42_TRAZABILIDAD_Y_HU_AAJ_PXX_2026_12.md).
+
+## 6. Confirmaciones de Investigación para el corte de pruebas del 4-dic-2026
+
+La fuente funcional es [respuestas.docx](<../../Documentos Fuente/respuestas.docx>), puntos 1 a 3 de Investigación, contrastada con AAJ-PXX. El estado **C funcional** de estas respuestas acredita la definición para pruebas. La vigencia institucional del procedimiento, los perfiles y los formatos continúa en la matriz de decisiones.
+
+| Regla | Fuente y estado | Aplicación |
+| --- | --- | --- |
+| Término de asignación | C funcional, §1.4.15 | Máximo tres días hábiles desde la recepción. Protección de derechos humanos u orden judicial con referencia oficial se marca de atención inmediata desde el instante de recepción y precede al trámite ordinario en la bandeja. Se conserva la verificación del PAG y la explicación del reparto. |
+| Término de ejecución | C funcional, §§1.4.16–1.4.17 | Desde la asignación. 25 días hábiles para campo y utilidad pública, 45 para peritajes. Una fecha judicial inferior prevalece y se conserva el término general de referencia. Una prórroga administrativa queda limitada por la fecha judicial registrada. |
+| Bloqueo por novedad | C funcional, §1.4.26. D para suministro inicial de datos | Excluir una nueva asignación al alcanzar 25 o 45 hábiles antes del inicio de una novedad aplicable. La exclusión conserva su motivo y la versión del registro. Una novedad con fecha final se considera hasta ese día inclusive. La operación se aplica por tipo de labor sin modificar encargos ya asignados. La autoridad y el canal institucional de actualización continúan pendientes. |
+| Reparto | C funcional, §§1.4.2–1.4.4 | Separación por línea, competencia técnica, especialidad, disponibilidad, carga, cobertura y conflicto. Los criterios de grado y un tope de seis misiones quedan fuera de la política de este corte. |
+| Radicación de Víctimas en Atlántico | D de catálogo de admisión. P para matriz de cobertura | Atlántico se admite como territorio de solicitud AAJ-PXX si su referencia está publicada. La elegibilidad se determina con la cobertura vigente del perito y la verificación exige un perfil con alcance regional. La cobertura Caribe requiere definición propia. |
+| Prórroga | C funcional en el acto 9; P para suplencia y ampliación de labores | Una solicitud motivada antes del vencimiento, por un máximo igual al término inicial. OSNDP decide. PAG regional registra la decisión en el Control de Misiones. La respuesta prevé suplencia del PAG, cuyo disparador y evidencias siguen pendientes. Esta confirmación trata de tiempo. El número y el punto de corte de ampliaciones de labores siguen pendientes. |
+| Falta de capacidad y registro | C funcional para comunicación del PAG; P para las facultades de escalamiento | PAG comunica motivos y alternativas. La respuesta menciona Coordinación Central ante falta de capacidad; §§1.4.34–1.4.35 requieren precisar quién autoriza y quién ejecuta una designación. La devolución inicial antes del reparto también requiere definición. |
+| Entrega y control | C funcional, actos 13–14 y §1.4.32 | El investigador o perito remite mediante comunicación oficial SGDEA y conforma el expediente. PAG regional registra a diario en el Control de Misiones. Nivel central consolida. Queda pendiente la plantilla controlada y la homologación F-147. |
+
+La respuesta revisada cubre Investigación 1–3. Los catálogos de delitos y actividades, el formato oficial de control y las matrices y formatos de Víctimas conservan su estado pendiente.

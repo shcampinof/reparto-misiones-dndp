@@ -67,6 +67,14 @@ export function loadMissionPolicy(filename) {
     !Array.isArray(policy.fieldSpecialties) ||
     (policy.fieldwork !== undefined &&
       !["PENDIENTE", "CONSTANCIAS"].includes(policy.fieldwork)) ||
+    (policy.operationalTiming !== undefined &&
+      typeof policy.operationalTiming !== "boolean") ||
+    (policy.operationalTiming && terms.dayType !== "HABILES") ||
+    (policy.victimIntakeTerritories !== undefined &&
+      (!Array.isArray(policy.victimIntakeTerritories) ||
+        policy.victimIntakeTerritories.some(
+          (entry) => !/^[A-Z0-9_]+$/.test(entry),
+        ))) ||
     !["CALENDARIO", "HABILES"].includes(terms.dayType) ||
     !["assignment", "documents", "adjustment", "field", "expert"].every(
       (key) =>

@@ -84,7 +84,22 @@ export function actOnFieldwork({ state, request, item, at, auth, payload, action
         const days = Number(payload.days);
         if (!Number.isSafeInteger(days) || days < 1 || days > extension.days)
           throw missionError(400, "MISSION_EXTENSION_DAYS", "Indique el número de días autorizados, dentro de lo solicitado");
-        item.dueDate = addTermDays(extension.originalDueDate, days, item.termSnapshot.dayType, item.calendarSnapshot);
+        const extendedDueDate = addTermDays(
+          extension.originalDueDate,
+          days,
+          item.termSnapshot.dayType,
+          item.calendarSnapshot,
+        );
+        if (
+          request.missionUrgency?.deadline &&
+          extendedDueDate > request.missionUrgency.deadline
+        )
+          throw missionError(
+            409,
+            "MISSION_JUDICIAL_DEADLINE",
+            "La prórroga superaría el vencimiento registrado de la orden judicial",
+          );
+        item.dueDate = extendedDueDate;
       }
       append(item, { ...event, subject: "PRORROGA", decision, relatedId: extension.id, detail, dueDate: item.dueDate });
       notify("AAJ_PRORROGA_DECIDIDA", executorRecipient(state, item));

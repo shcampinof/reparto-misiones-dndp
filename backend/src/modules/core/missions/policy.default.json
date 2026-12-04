@@ -1,11 +1,11 @@
 {
-  "version": "AAJ-BORRADOR-2026-12-02-v2",
+  "version": "AAJ-BORRADOR-2026-12-02-v3",
   "status": "PROVISIONAL",
   "validFrom": "2026-12-02",
   "validTo": "2028-01-01",
   "implementationAuthorization": "Solicitud de implementación y pruebas del 3 de diciembre de 2026",
   "approvalEvidence": null,
-  "source": "AAJ-PXX, borrador del 2 de diciembre de 2026",
+  "source": "AAJ-PXX, borrador del 2 de diciembre de 2026 y respuestas funcionales de Investigación",
   "lines": [
     {
       "id": "DEFENSA_TECNICA",
@@ -47,6 +47,8 @@
   "requireSgdeaForAssignment": false,
   "victimsQuality": "CONSTANCIA_EXTERNA",
   "fieldwork": "CONSTANCIAS",
+  "operationalTiming": true,
+  "victimIntakeTerritories": ["ATLANTICO"],
   "defaultTeams": {
     "INVESTIGACION": "DEFENSA_TECNICA",
     "VICTIMAS": "VICTIMAS"

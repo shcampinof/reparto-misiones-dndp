@@ -49,6 +49,7 @@ import {
 import {
   MissionActions,
   MissionClassification,
+  MissionUrgency,
 } from "../components/MissionWorkflow";
 import { useAuth } from "../context/AuthContext";
 
@@ -96,6 +97,26 @@ const TRAYS = [
   { id: "POR_REVISAR", label: "Por revisar" },
   { id: "CERRADOS", label: "Cerrados" },
 ];
+
+const hasImmediateAssignment = (request) =>
+  request.items.some(
+    (item) =>
+      item.assignmentDueAt &&
+      !item.assigneeId &&
+      ["PENDIENTE_VERIFICACION", "PENDIENTE_EXCEPCION"].includes(item.status),
+  );
+
+function compareImmediateAssignments(left, right) {
+  const leftUrgent = hasImmediateAssignment(left);
+  const rightUrgent = hasImmediateAssignment(right);
+  if (!leftUrgent || !rightUrgent)
+    return Number(rightUrgent) - Number(leftUrgent);
+  return (
+    (left.missionUrgency?.deadline || left.assignmentDueDate).localeCompare(
+      right.missionUrgency?.deadline || right.assignmentDueDate,
+    ) || left.createdAt.localeCompare(right.createdAt)
+  );
+}
 
 const CAPABILITIES = {
   RESET: "RESTABLECER_PRESENTACION",
@@ -264,9 +285,11 @@ export default function PortalPage() {
   const legacyCount = unified
     ? data.requests.filter((request) => !request.mission).length
     : 0;
-  const requests = data.requests.filter((request) =>
-    unified ? Boolean(request.mission) !== showLegacy : request.area === area,
-  );
+  const requests = data.requests
+    .filter((request) =>
+      unified ? Boolean(request.mission) !== showLegacy : request.area === area,
+    )
+    .sort(compareImmediateAssignments);
   const trayCounts = Object.fromEntries(
     TRAYS.map(({ id }) => [
       id,
@@ -617,7 +640,9 @@ export default function PortalPage() {
                   className="detail-button"
                   onClick={() => setShowLegacy((current) => !current)}
                 >
-                  {showLegacy ? "Volver a misiones AAJ-PXX" : "Ver expedientes anteriores"}
+                  {showLegacy
+                    ? "Volver a misiones AAJ-PXX"
+                    : "Ver expedientes anteriores"}
                 </button>
               )}
               <span>
@@ -1312,6 +1337,7 @@ function InvestigationForm({
     setForm((current) => ({
       ...current,
       mission: {},
+      missionUrgency: {},
       spoa: "",
       processReference: "",
       delito: "",
@@ -1415,7 +1441,12 @@ function InvestigationForm({
                 token,
                 {
                   submissionId,
-                  ...(missionIntake ? { mission: form.mission } : {}),
+                  ...(missionIntake
+                    ? {
+                        mission: form.mission,
+                        missionUrgency: form.missionUrgency,
+                      }
+                    : {}),
                   identifierType: form.identifierType,
                   spoa: form.spoa,
                   processReference: form.processReference,
@@ -1489,6 +1520,14 @@ function InvestigationForm({
                   <option value="OTRO">Otro identificador</option>
                 </select>
               </label>
+            )}
+            {missionIntake?.operationalTiming && (
+              <MissionUrgency
+                value={form.missionUrgency}
+                onChange={(missionUrgency) =>
+                  setForm((current) => ({ ...current, missionUrgency }))
+                }
+              />
             )}
             <label>
               {missionIntake
@@ -1764,6 +1803,7 @@ function InvestigationForm({
           <ReviewSummary
             form={form}
             profile={profile}
+            missionIntake={missionIntake}
             persons={persons}
             documents={documents}
             serviceCount={services.length}
@@ -1811,6 +1851,9 @@ function InvestigationForm({
 }
 
 function VictimsForm({ catalogs, profile, token, run, busy, missionIntake }) {
+  const intakeRegions = missionIntake
+    ? catalogs.missionVictimRegions || catalogs.regions
+    : catalogs.regions;
   const [submissionId, setSubmissionId] = useState(() => newSubmissionId());
   const steps = [
     "RJV",
@@ -2042,7 +2085,12 @@ function VictimsForm({ catalogs, profile, token, run, busy, missionIntake }) {
             () =>
               (missionIntake ? apiCreateMission : apiCreateVictims)(token, {
                 submissionId,
-                ...(missionIntake ? { mission: form.mission } : {}),
+                ...(missionIntake
+                  ? {
+                      mission: form.mission,
+                      missionUrgency: form.missionUrgency,
+                    }
+                  : {}),
                 externalId: form.externalId,
                 law: form.law,
                 caseData: {
@@ -2100,6 +2148,14 @@ function VictimsForm({ catalogs, profile, token, run, busy, missionIntake }) {
                 value={form.mission || {}}
                 onChange={(mission) =>
                   setForm((current) => ({ ...current, mission }))
+                }
+              />
+            )}
+            {missionIntake?.operationalTiming && (
+              <MissionUrgency
+                value={form.missionUrgency}
+                onChange={(missionUrgency) =>
+                  setForm((current) => ({ ...current, missionUrgency }))
                 }
               />
             )}
@@ -2173,13 +2229,15 @@ function VictimsForm({ catalogs, profile, token, run, busy, missionIntake }) {
               toggle={toggleService}
             />
             <label>
-              Cobertura
+              {missionIntake ? "Territorio de la solicitud" : "Cobertura"}
               <select
-                aria-label="Cobertura"
+                aria-label={
+                  missionIntake ? "Territorio de la solicitud" : "Cobertura"
+                }
                 value={form.region}
                 onChange={update("region")}
               >
-                {catalogs.regions.map((entry) => (
+                {intakeRegions.map((entry) => (
                   <option key={entry.id} value={entry.id}>
                     {entry.label}
                   </option>
@@ -2225,6 +2283,7 @@ function VictimsForm({ catalogs, profile, token, run, busy, missionIntake }) {
           <ReviewSummary
             form={form}
             profile={profile}
+            missionIntake={missionIntake}
             persons={persons}
             documents={documents}
             serviceCount={services.length}
@@ -2887,6 +2946,7 @@ function ReviewSummary({
   area,
   services,
   catalogs,
+  missionIntake,
   serviceRegions = {},
   onEdit,
   children,
@@ -2898,15 +2958,21 @@ function ReviewSummary({
   const documentTypes = isInvestigation
     ? catalogs.investigationDocumentTypes
     : catalogs.victimDocumentTypes;
+  const regions =
+    !isInvestigation && missionIntake
+      ? catalogs.missionVictimRegions || catalogs.regions
+      : catalogs.regions;
   const region = (value) =>
-    catalogs.regions.find((entry) => entry.id === value)?.label || value;
+    regions.find((entry) => entry.id === value)?.label || value;
   return (
     <section className="review-summary">
       <h3>Resumen antes de {isInvestigation ? "radicar" : "enviar"}</h3>
       <p>
-        {isInvestigation
-          ? "Al radicar, se intentará el reparto de cada servicio por separado."
-          : "La solicitud se enviará al PAG para aprobación previa. Aún no se asignará un perito."}
+        {missionIntake
+          ? "La misión se enviará a verificación regional antes del reparto."
+          : isInvestigation
+            ? "Al radicar, se intentará el reparto de cada servicio por separado."
+            : "La solicitud se enviará al PAG para aprobación previa. Aún no se asignará un perito."}
       </p>
       <dl>
         <div>

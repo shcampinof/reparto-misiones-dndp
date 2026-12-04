@@ -67,6 +67,53 @@ const intakeLabels = {
   VICTIMAS: "Víctimas",
 };
 
+export function MissionUrgency({ value = {}, onChange }) {
+  const type = value.type || "ORDINARIA";
+  return (
+    <fieldset className="wizard-fields mission-classification">
+      <legend>Prioridad de asignación</legend>
+      <label>
+        Motivo de atención inmediata
+        <select
+          value={type}
+          onChange={(event) => onChange({ type: event.target.value })}
+        >
+          <option value="ORDINARIA">Trámite ordinario</option>
+          <option value="DERECHOS_HUMANOS">
+            Protección de derechos humanos
+          </option>
+          <option value="ORDEN_JUDICIAL">Orden judicial</option>
+        </select>
+      </label>
+      {type !== "ORDINARIA" && (
+        <label>
+          Referencia del soporte oficial
+          <input
+            value={value.reference || ""}
+            onChange={(event) =>
+              onChange({ ...value, reference: event.target.value })
+            }
+            required
+            maxLength={200}
+          />
+        </label>
+      )}
+      {type === "ORDEN_JUDICIAL" && (
+        <label>
+          Vencimiento fijado por la orden, si aplica
+          <input
+            type="date"
+            value={value.deadline || ""}
+            onChange={(event) =>
+              onChange({ ...value, deadline: event.target.value })
+            }
+          />
+        </label>
+      )}
+    </fieldset>
+  );
+}
+
 export function MissionClassification({ config, profile, value, onChange }) {
   const lines = config.lines.filter((line) => line.profile === profile);
   const line = lines.find((entry) => entry.id === value.line);
@@ -164,18 +211,29 @@ export function MissionActions({ item, area, token, busy, run }) {
   return (
     <div className="mission-actions">
       {item.assignmentDueDate && !item.assigneeId && (
-        <p>Fecha prevista para el reparto: {item.assignmentDueDate}</p>
+        <p>
+          {item.assignmentDueAt
+            ? item.assignmentPriority === "ORDEN_JUDICIAL"
+              ? "Asignación inmediata por orden judicial."
+              : "Asignación inmediata por protección de derechos humanos."
+            : `Fecha límite de reparto ${item.assignmentDueDate}`}
+        </p>
       )}
       {item.missionTerm && (
         <p>
           Vencimiento de ejecución {item.missionTerm.dueDate} ·{" "}
-          {item.missionTerm.dayType === "HABILES" ? "Días hábiles" : "Días calendario"}{" "}
-          desde la asignación · Política {item.missionTerm.policyVersion}
+          {item.missionTerm.source === "ORDEN_JUDICIAL"
+            ? `Fecha fijada por orden judicial (término general hasta ${item.missionTerm.standardDueDate})`
+            : item.missionTerm.dayType === "HABILES"
+              ? "Días hábiles desde la asignación"
+              : "Días calendario desde la asignación"}{" "}
+          · Política {item.missionTerm.policyVersion}
         </p>
       )}
       {item.missionTerm?.hearingConflict && (
         <p role="status" className="local-confirmation">
-          La audiencia del {item.missionTerm.hearingConflict} está prevista antes del vencimiento de ejecución.
+          La audiencia del {item.missionTerm.hearingConflict} está prevista
+          antes del vencimiento de ejecución.
         </p>
       )}
       {item.requirement && item.status === "EN_SUBSANACION" && (
@@ -373,6 +431,11 @@ function MissionActionForm({ action, item, busy, onCommit }) {
     >
       {action === "verificar" && (
         <>
+          {item.assignmentPriorityReference && (
+            <p>
+              Referencia oficial de prioridad {item.assignmentPriorityReference}
+            </p>
+          )}
           <label className="check-field">
             <input name="confirmed" type="checkbox" required />
             Verifiqué línea, servicio, territorio y condiciones de reparto

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import path from "node:path";
 import { authConfiguration, transportConfiguration } from "./entra.js";
 import { loadMissionPolicy } from "../modules/core/missions/policy.js";
+import { loadAssignmentNovelties } from "../modules/core/missions/operations.js";
 
 const ENVIRONMENTS = new Set(["development", "test", "production"]);
 const LOG_LEVELS = new Set(["debug", "info", "warn", "error", "silent"]);
@@ -114,8 +115,19 @@ export function createConfig(env = process.env) {
     }
   }
 
+  let assignmentNovelties;
+  try {
+    assignmentNovelties = loadAssignmentNovelties(
+      missionPolicy ? env.AAJ_NOVELTIES_PATH : undefined,
+    );
+  } catch {
+    issues.push(
+      "La configuración de novedades AAJ-PXX no se pudo leer o validar",
+    );
+  }
   const config = {
     missionPolicy,
+    assignmentNovelties,
     environment,
     ...transport,
     host: env.HOST || "0.0.0.0",

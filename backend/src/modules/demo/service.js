@@ -44,11 +44,16 @@ import {
 import { calculateItemTerm } from "../core/policies/provisional.js";
 import {
   classifyMission,
-  missionDeadline,
   missionError,
   missionPolicyAt,
   prepareMission,
 } from "../core/missions/policy.js";
+import {
+  missionAssignmentTerms,
+  missionExecutionDays,
+  missionExecutionTerm,
+  noveltyExclusions,
+} from "../core/missions/operations.js";
 import {
   canReadMissionItem,
   canReadReservedMissionReport,
@@ -71,13 +76,15 @@ export function createDemoService({
   clock = () => new Date().toISOString(),
   filePolicy = {},
   missionPolicy = null,
+  assignmentNovelties = { version: null, entries: [] },
 }) {
   const missionWorkflow = createMissionWorkflow({
     repository,
     clock,
     findItem,
     transition,
-    assign: attemptMissionAssignment,
+    assign: (state, request, item, at) =>
+      attemptMissionAssignment(state, request, item, at, assignmentNovelties),
     addProgress: applyProgress,
     fileDelivery: (payload) =>
       normalizeDelivery(payload, "reference", {
@@ -172,6 +179,7 @@ export function createDemoService({
             active: Boolean(policy),
             version: missionPolicy.version,
             status: missionPolicy.status,
+            operationalTiming: missionPolicy.operationalTiming === true,
             lines: missionPolicy.lines,
             matters: missionPolicy.matters,
           }
@@ -199,7 +207,7 @@ export function createDemoService({
         proposedProfiles: PROPOSED_PROFILES,
       },
       operationContracts: OPERATION_CONTRACTS,
-      catalogs: catalogsFor(state, auth, catalogAt),
+      catalogs: catalogsFor(state, auth, catalogAt, policy),
       serviceCatalog: {
         specialties: structuredClone(
           state.catalogs.specialties.filter(
@@ -301,13 +309,7 @@ export function createDemoService({
         id: `INV-${year}-${number}`,
         ...mission,
         ...(mission
-          ? {
-              assignmentDueDate: missionDeadline(
-                mission.missionPolicy,
-                at,
-                "assignment",
-              ),
-            }
+          ? missionAssignmentTerms(mission.missionPolicy, payload, at)
           : {}),
         area: "INVESTIGACION",
         ownerUserId: auth.sub,
@@ -679,6 +681,7 @@ export function createDemoService({
         "VICTIMAS",
         payload,
         at,
+        mission?.missionPolicy,
       );
       validateServiceRequirements(
         state,
@@ -702,13 +705,7 @@ export function createDemoService({
         id: `SVP-${year}-${number}`,
         ...mission,
         ...(mission
-          ? {
-              assignmentDueDate: missionDeadline(
-                mission.missionPolicy,
-                at,
-                "assignment",
-              ),
-            }
+          ? missionAssignmentTerms(mission.missionPolicy, payload, at)
           : {}),
         area: "VICTIMAS",
         ownerUserId: auth.sub,
@@ -1725,8 +1722,20 @@ function attemptInvestigationAssignment(state, item, at, attempt = {}) {
   recordAssignmentAttempt(state, item, "INVESTIGACION", at, attempt);
 }
 
-function attemptMissionAssignment(state, request, item, at) {
+function attemptMissionAssignment(
+  state,
+  request,
+  item,
+  at,
+  assignmentNovelties,
+) {
   const policy = request.missionPolicy;
+  const term = missionExecutionDays(request, item);
+  const date = institutionalDate(at);
+  const noveltyHorizon =
+    policy.operationalTiming && assignmentNovelties.entries.length
+      ? addTermDays(date, term, "HABILES", policy.calendar)
+      : null;
   const strategy =
     request.area === "VICTIMAS" ? assignVictims : assignInvestigation;
   const assignment = strategy({
@@ -1745,6 +1754,21 @@ function attemptMissionAssignment(state, request, item, at) {
         team === request.mission.line
           ? []
           : ["Equipo de otra línea de trabajo"];
+      if (
+        noveltyHorizon &&
+        candidate.area === request.area &&
+        candidate.available
+      )
+        exclusions.push(
+          ...noveltyExclusions(
+            policy,
+            assignmentNovelties,
+            candidate.id,
+            term,
+            date,
+            noveltyHorizon,
+          ),
+        );
       const incompatible = state.requests.some((other) => {
         const otherLine =
           other.mission?.line || policy.defaultTeams?.[other.area];
@@ -1764,7 +1788,13 @@ function attemptMissionAssignment(state, request, item, at) {
       return exclusions;
     },
   });
-  item.assignment = { ...assignment, missionPolicyVersion: policy.version };
+  item.assignment = {
+    ...assignment,
+    missionPolicyVersion: policy.version,
+    ...(policy.operationalTiming && assignmentNovelties.version
+      ? { noveltyScheduleVersion: assignmentNovelties.version }
+      : {}),
+  };
   if (!assignment.selectedId) {
     item.exception = {
       type: "FALTA_CANDIDATO",
@@ -1781,9 +1811,7 @@ function attemptMissionAssignment(state, request, item, at) {
     );
     return;
   }
-  const isField = item.specialtyIds.some((id) =>
-    policy.fieldSpecialties.includes(id),
-  );
+  const execution = missionExecutionTerm(request, at, term);
   item.assigneeId = assignment.selectedId;
   item.exception = null;
   item.termSnapshot = {
@@ -1793,11 +1821,14 @@ function attemptMissionAssignment(state, request, item, at) {
     operationalEnabled: true,
     implementationAuthorization: policy.implementationAuthorization,
     startEvent: "ASIGNACION",
-    value: policy.terms[isField ? "field" : "expert"],
+    value: execution.term,
     dayType: policy.terms.dayType,
+    ...(execution.judicialPrecedence
+      ? { source: "ORDEN_JUDICIAL", standardDueDate: execution.standardDueDate }
+      : {}),
   };
   item.calendarSnapshot = structuredClone(policy.calendar);
-  item.dueDate = missionDeadline(policy, at, isField ? "field" : "expert");
+  item.dueDate = execution.dueDate;
   recordAssignmentInstant(state, assignment.selectedId, at);
   transition(item, "ASIGNADA", "motor-reparto", assignment.selectedReason, at);
 }
@@ -2308,7 +2339,7 @@ function victimsCorrectionHistory(request, itemId) {
     }));
 }
 
-function catalogsFor(state, auth, at) {
+function catalogsFor(state, auth, at, missionPolicy) {
   const investigation = hasCapability(
     auth,
     CAPABILITIES.CONSULTAR_CATALOGO_SERVICIOS,
@@ -2345,6 +2376,9 @@ function catalogsFor(state, auth, at) {
       }),
     ),
     victimServices: victims.map(({ id, name }) => ({ id, label: name })),
+    ...(missionPolicy && victims.length
+      ? { missionVictimRegions: missionVictimRegions(state, at, missionPolicy) }
+      : {}),
     regions: publishedReferences(
       state,
       "regions",
@@ -2379,7 +2413,19 @@ function catalogsFor(state, auth, at) {
   };
 }
 
-function normalizeRequestedItems(state, area, payload, at) {
+function missionVictimRegions(state, at, policy) {
+  const regions = publishedReferences(state, "regions", "VICTIMAS", at);
+  const additional = publishedReferences(state, "regions", "AMBAS", at).filter(
+    ({ id }) => policy.victimIntakeTerritories?.includes(id),
+  );
+  return [
+    ...new Map(
+      [...regions, ...additional].map((entry) => [entry.id, entry]),
+    ).values(),
+  ];
+}
+
+function normalizeRequestedItems(state, area, payload, at, missionPolicy) {
   const rawItems = Array.isArray(payload.items)
     ? payload.items
     : [{ service: payload.service, region: payload.region, law: payload.law }];
@@ -2391,7 +2437,23 @@ function normalizeRequestedItems(state, area, payload, at) {
     const region = text(raw.region || payload.region);
     const law = text(raw.law || payload.law) || null;
     serviceFromState(state, area, service, at);
-    requireReference(state, "regions", region, area, at, "Cobertura no válida");
+    if (missionPolicy && area === "VICTIMAS") {
+      if (
+        !missionVictimRegions(state, at, missionPolicy).some(
+          ({ id }) => id === region,
+        )
+      )
+        throw businessError("Territorio de la solicitud no válido");
+    } else {
+      requireReference(
+        state,
+        "regions",
+        region,
+        area,
+        at,
+        "Cobertura no válida",
+      );
+    }
     if (area === "VICTIMAS") {
       requireReference(
         state,

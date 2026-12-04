@@ -26,6 +26,14 @@ export function validDate(value) {
 }
 
 export function addTermDays(start, days, dayType, calendar) {
+  return shiftTermDays(start, days, dayType, calendar, 1);
+}
+
+export function subtractTermDays(start, days, dayType, calendar) {
+  return shiftTermDays(start, days, dayType, calendar, -1);
+}
+
+function shiftTermDays(start, days, dayType, calendar, direction) {
   if (
     !validDate(start) ||
     !Number.isSafeInteger(days) ||
@@ -49,7 +57,7 @@ export function addTermDays(start, days, dayType, calendar) {
   let remaining = days;
   // An invalid calendar must never produce an unbounded loop.
   for (let count = 0; remaining && count < 36600; count++) {
-    date.setUTCDate(date.getUTCDate() + 1);
+    date.setUTCDate(date.getUTCDate() + direction);
     const day = date.toISOString().slice(0, 10);
     if (
       (calendar.validFrom && day < calendar.validFrom) ||

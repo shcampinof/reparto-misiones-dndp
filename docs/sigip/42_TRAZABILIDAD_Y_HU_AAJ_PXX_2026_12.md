@@ -176,3 +176,15 @@ El registro general de decisiones referencia este conjunto en [docs/decisions](.
 - HU-41. El flujo se activa por política y conserva la versión de cada misión. La aplicación de nuevos parámetros a expedientes anteriores requiere decisión expresa.
 
 La [bitácora de consolidación](41_CONSOLIDACION_MVP.md#v04--aaj-pxx-en-linux-de-pruebas) contiene las misiones de prueba, la versión del servicio y las verificaciones pendientes.
+
+## Ratificación funcional y alcance del primer corte
+
+| Reglas e historias | Fuente | Estado de implementación del corte |
+| --- | --- | --- |
+| RN-COM-050–058, HU-22–24, HU-39 | Respuestas de Investigación 1 y §§1.4.2–1.4.4, 1.4.15 y 1.4.26 | Prioridad inmediata con soporte y fecha de recepción. Exclusión anticipada 25/45 hábiles desde el registro de novedades. Mantener criterios usados por el motor y el historial de decisiones. |
+| RN-COM-040–044, HU-33/34/38 | §§1.4.16–1.4.17 y actos 5, 9 y 12 | Campo/utilidad pública 25, peritajes 45 hábiles, desde asignación; prevalencia del plazo judicial inferior. Subsanación y ajuste conservan términos propios. El cambio de roles de prórroga queda para el siguiente corte. |
+| RN-VIC-031/038 | Validez de referencia Atlántico; decisión territorial pendiente | Admisión de nuevas misiones AAJ-PXX en Atlántico. La selección depende de la cobertura, disciplina y ley vigentes del candidato. |
+| HU-36 y HU-40 | Actos 13–14 y §§1.4.30, 1.4.32, 1.4.34–1.4.35 | Remisión y archivo por ejecutor, registro diario regional y consolidación central. En el flujo se identifica escalamiento y facultad de designar pendiente. |
+| HU-41 | Transición versionada | El cambio aplica a misiones que capturen la política activa. Los términos y el régimen de expedientes anteriores se conservan. |
+
+Pruebas de aceptación esperadas en Linux con Oracle. Verificar término ordinario, utilidad pública, protección de derechos humanos, orden judicial más corta, ventanas y límites de novedad, territorio inválido, Atlántico sin candidato, alcance regional del PAG y preservación de las misiones anteriores.

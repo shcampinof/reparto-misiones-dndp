@@ -3293,15 +3293,11 @@ function ItemCard({
         </span>
       </div>
       {request.mission && (
-        <>
-          <ProcessStepper
-            area={area}
-            status={item.status}
-            mission={request.mission}
-          />
-          <ActivityHistory item={item} />
-          <ProductFiles item={item} token={token} area={area} />
-        </>
+        <ProcessStepper
+          area={area}
+          status={item.status}
+          mission={request.mission}
+        />
       )}
       {isVictimsExecutor && applicableData && (
         <div className="item-applicable-context">
@@ -3519,7 +3515,7 @@ function ItemCard({
         <summary>
           Recorrido y actuaciones · {item.activities?.length || 0}
         </summary>
-        <ProcessStepper area={area} status={item.status} />
+        {!request.mission && <ProcessStepper area={area} status={item.status} />}
         <ActivityHistory item={item} />
         <p>
           Carga al repartir:{" "}
@@ -4893,11 +4889,12 @@ function ProductFiles({ item, token, area }) {
   const [error, setError] = useState("");
   const [downloading, setDownloading] = useState(false);
   const files = (item.products || []).filter((product) => product.attachment);
-  if (area === "VICTIMAS" && item.products?.some((product) => product.reserved))
+  if (!files.length && item.products?.some((product) => product.reserved))
     return (
       <p>
-        F171 reservado. Puede consultar su estado, fecha, autor y versión. El
-        archivo está disponible para el RJV titular y el perito asignado.
+        {item.missionActions
+          ? "Informe de acceso restringido. Consulte el estado de cada versión."
+          : "F171 reservado. Puede consultar su estado, fecha, autor y versión. El archivo está disponible para el RJV titular y el perito asignado."}
       </p>
     );
   if (!files.length) return null;

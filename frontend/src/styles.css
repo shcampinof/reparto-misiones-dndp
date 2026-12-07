@@ -1531,6 +1531,11 @@ summary:focus-visible {
   margin: 2px 0 0;
   font-size: 17px;
 }
+.request-classification {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
 .request-card,
 .item-card,
 .item-top > div {

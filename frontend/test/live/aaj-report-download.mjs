@@ -28,6 +28,22 @@ try {
         has: page.getByRole("heading", { name: mission, exact: true }),
       });
       await card.waitFor();
+      const header = card.locator(":scope > header");
+      assert.doesNotMatch(
+        await header.innerText(),
+        /Referencia interna|SOL-AAJ-/,
+      );
+      await header.locator(".request-classification").waitFor();
+      await card.getByRole("button", { name: "Ver detalle del caso" }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .getByRole("heading", { name: mission, exact: true })
+        .waitFor();
+      assert.doesNotMatch(
+        await dialog.locator(":scope > header").innerText(),
+        /Referencia interna|SOL-AAJ-/,
+      );
+      await dialog.getByRole("button", { name: "Cerrar detalle" }).click();
       const timeline = card.locator(".timeline").first();
       const toggle = timeline.locator(":scope > summary");
       const show = toggle.getByText("Mostrar", { exact: true });

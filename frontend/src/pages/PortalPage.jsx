@@ -3185,14 +3185,17 @@ function RequestCard({
               : "Solicitud pericial"}
           </small>
           <h3>{missionHeading(request)}</h3>
-          {request.displayNumber && (
-            <small>Referencia interna: {request.id}</small>
-          )}
           {request.mission && (
-            <small>
-              {request.mission.lineLabel} · {request.mission.matterLabel} ·{" "}
-              {request.mission.program} · {request.mission.stage}
-            </small>
+            <p className="request-classification">
+              {[
+                request.mission.lineLabel,
+                request.mission.matterLabel,
+                request.mission.program,
+                request.mission.stage,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           )}
         </div>
         <span className="external-id">
@@ -4393,9 +4396,6 @@ function CaseDetail({ request, item, profile, catalogs, onClose, token }) {
           <div>
             <small>Detalle de caso</small>
             <h2 id="case-detail-title">{missionHeading(request)}</h2>
-            {request.displayNumber && (
-              <small>Referencia interna: {request.id}</small>
-            )}
           </div>
           <button
             ref={closeButtonRef}

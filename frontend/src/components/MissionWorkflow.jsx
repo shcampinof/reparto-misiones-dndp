@@ -380,12 +380,15 @@ export function MissionActions({ item, area, token, busy, run }) {
       )}
       {available.length > 0 && (
         <>
-          <div className="mission-action-options">
+          <div
+            className="mission-action-options"
+            role="group"
+            aria-label="Acciones del encargo"
+          >
             {available.map((name) => (
               <button
                 type="button"
                 key={name}
-                className="detail-button"
                 disabled={busy}
                 aria-pressed={selected === name}
                 onClick={() => setAction(selected === name ? "" : name)}

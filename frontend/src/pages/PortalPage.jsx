@@ -3213,7 +3213,11 @@ function RequestCard({
       </p>
       {showCurrentRequestInformation && request.persons?.length > 0 && (
         <details className="related-persons">
-          <summary>{request.persons.length} persona(s) vinculada(s)</summary>
+          <summary>
+            {request.persons.length === 1
+              ? "1 persona vinculada"
+              : `${request.persons.length} personas vinculadas`}
+          </summary>
           {request.persons.map((person) => (
             <span key={person.alias}>
               {person.alias} ·{" "}
@@ -3265,15 +3269,7 @@ function ItemCard({
   onOpenDetail,
 }) {
   const isBusy = busy === item.id;
-  const actionAvailable = request.mission
-    ? item.missionActions?.length > 0
-    : canActOnItem(area, profile, item.status);
-  const nextAction = request.mission
-    ? {
-        action: STATUS_LABELS[item.status],
-        role: "Perfil responsable de la etapa",
-      }
-    : nextActionFor(area, item.status);
+  const nextAction = request.mission ? null : nextActionFor(area, item.status);
   const selectedCandidate = item.assignment?.evaluated?.find(
     (candidate) => candidate.candidateId === item.assigneeId,
   );
@@ -3283,6 +3279,15 @@ function ItemCard({
   const applicableData = item.applicableRequestData;
   const applicableItem = applicableData?.items?.find(
     (candidate) => candidate.id === item.id,
+  );
+  const detailButton = (
+    <button
+      className="detail-button"
+      type="button"
+      onClick={(event) => onOpenDetail(event.currentTarget)}
+    >
+      Ver detalle del caso
+    </button>
   );
   return (
     <section className="item-card" hidden={hidden}>
@@ -3322,11 +3327,13 @@ function ItemCard({
           </small>
         </div>
       )}
-      <div className="next-action">
-        <span>Siguiente acción</span>
-        <strong>{nextAction.action}</strong>
-        <small>{nextAction.role}</small>
-      </div>
+      {nextAction && (
+        <div className="next-action">
+          <span>Siguiente acción</span>
+          <strong>{nextAction.action}</strong>
+          <small>{nextAction.role}</small>
+        </div>
+      )}
       <div className="item-facts">
         {item.originItemId && (
           <span className="continuation-reference">
@@ -3499,16 +3506,10 @@ function ItemCard({
               )}
           </>
         )}
-        <button
-          className="detail-button"
-          type="button"
-          onClick={(event) => onOpenDetail(event.currentTarget)}
-        >
-          Ver detalle del caso
-        </button>
+        {!request.mission && detailButton}
       </div>
 
-      {!actionAvailable && (
+      {nextAction && !canActOnItem(area, profile, item.status) && (
         <p className="action-guidance">
           {item.status === "CERRADA" && !item.followUpAvailable
             ? "El servicio está cerrado; solo se permite consultar su trazabilidad."
@@ -3516,7 +3517,18 @@ function ItemCard({
         </p>
       )}
 
-      <ProductFiles item={item} token={token} area={area} />
+      {request.mission ? (
+        <div
+          className="case-consultation"
+          role="group"
+          aria-label="Consulta del caso"
+        >
+          {detailButton}
+          <ProductFiles item={item} token={token} area={area} />
+        </div>
+      ) : (
+        <ProductFiles item={item} token={token} area={area} />
+      )}
       <details className="item-history">
         <DisclosureSummary>
           Recorrido y actuaciones · {item.activities?.length || 0}

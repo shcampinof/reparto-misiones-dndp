@@ -2,11 +2,17 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
 const [url, mission] = process.argv.slice(2);
-assert.ok(url && mission, "Indique la URL y el número de una misión ficticia de Víctimas ya remitida");
+assert.ok(
+  url && mission,
+  "Indique la URL y el número de una misión ficticia de Víctimas ya remitida",
+);
 const browser = await chromium.launch({ headless: true });
 
 try {
-  for (const [profile, authorized] of [["demo-rjv", true], ["demo-pag-victimas", false]]) {
+  for (const [profile, authorized] of [
+    ["demo-rjv", true],
+    ["demo-pag-victimas", false],
+  ]) {
     const page = await browser.newPage({ acceptDownloads: true });
     try {
       await page.goto(url);
@@ -30,7 +36,9 @@ try {
         assert.equal(await pdf.count(), 0);
         await card.getByText(/Informe de acceso restringido/).waitFor();
       }
-      console.log(`${profile}: descarga en navegador ${authorized ? "permitida" : "restringida"} para ${mission}.`);
+      console.log(
+        `${profile}: descarga en navegador ${authorized ? "permitida" : "restringida"} para ${mission}.`,
+      );
     } finally {
       await page.close();
     }

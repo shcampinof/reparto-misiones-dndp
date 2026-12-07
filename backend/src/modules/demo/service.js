@@ -1258,7 +1258,11 @@ export function createDemoService({
       assertMissionView(auth, request, item);
       const product = item.products?.find((entry) => entry.id === productId);
       if (!canReadReleasedMissionProduct(auth, request, item, product))
-        throw new AppError(403, "MISSION_REPORT_NOT_RELEASED", "El informe y su PDF estarán disponibles con la remisión oficial de esa versión");
+        throw new AppError(
+          403,
+          "MISSION_REPORT_NOT_RELEASED",
+          "El informe y su PDF estarán disponibles con la remisión oficial de esa versión",
+        );
       if (
         request.area === "VICTIMAS" &&
         !canReadVictimsProduct(auth, request, item) &&
@@ -2019,17 +2023,23 @@ function presentRequestForAuth(
     for (const item of presented.items) {
       const original = visibleItems.find((entry) => entry.id === item.id);
       item.products = (item.products || []).map((product) => {
-        const areaAllows = request.area !== "VICTIMAS" ||
+        const areaAllows =
+          request.area !== "VICTIMAS" ||
           canReadVictimsProduct(auth, request, item) ||
           canReadReservedMissionReport(auth, request, original, product);
-        if (areaAllows && canReadReleasedMissionProduct(auth, request, original, product))
+        if (
+          areaAllows &&
+          canReadReleasedMissionProduct(auth, request, original, product)
+        )
           return product;
         const { id, type, version, author, createdAt, status } = product;
         return { id, type, version, author, createdAt, status, reserved: true };
       });
       item.documents = item.products;
       if (item.products.at(-1)?.reserved) {
-        item.reportReference = request.mission ? "Informe de acceso reservado" : "F171 reservado";
+        item.reportReference = request.mission
+          ? "Informe de acceso reservado"
+          : "F171 reservado";
       }
     }
   }

@@ -33,7 +33,12 @@ const actionStates = {
   ...reviewStates,
   ...executorStates,
   ...ownerStates,
-  ...Object.fromEntries(Object.entries(fieldworkActions).map(([action, { states }]) => [action, states])),
+  ...Object.fromEntries(
+    Object.entries(fieldworkActions).map(([action, { states }]) => [
+      action,
+      states,
+    ]),
+  ),
 };
 
 function context(request, item) {
@@ -93,10 +98,12 @@ export function canReadMissionItem(auth, request, item) {
 }
 
 export function canReadReleasedMissionProduct(auth, request, item, product) {
-  return !request.missionPolicy ||
+  return (
+    !request.missionPolicy ||
     auth.sub !== request.ownerUserId ||
     Boolean(auth.executorId && auth.executorId === item.assigneeId) ||
-    Boolean(product && item.dispatch?.productId === product.id);
+    Boolean(product && item.dispatch?.productId === product.id)
+  );
 }
 
 export function canReadReservedMissionReport(auth, request, item, product) {

@@ -256,3 +256,24 @@ La [prueba Oracle del corte](../../backend/test/oracle/aaj-terms-live.mjs) lee l
 - La verificación transaccional con reversión comprobó plazos, prioridad, novedades y conservación de las misiones existentes. El entorno de pruebas usa Oracle 003 y constancias para SGDEA. Las novedades programadas y la configuración productiva requieren las fuentes autorizadas.
 
 [Guía de pruebas por perfil](44_PRUEBAS_FUNCIONALES_AAJ_PXX.md). [Prueba API de Víctimas y Atlántico](../../deploy/linux/verify-aaj-victimas.mjs). [Verificación de descarga en Chromium](../../frontend/test/live/aaj-report-download.mjs).
+
+## v0.8 — Revisión de publicación y organización del servidor
+
+**Fecha** 7 de diciembre de 2026. Código funcional validado `dd4eb7b`, servicio `oracle-relacional-003-aaj-validacion-v4`, esquema Oracle 003.
+
+- Portal publicado. La regresión AAJ-PXX en Linux completó `MT2026-00016` a `MT2026-00020`. Los escenarios cubrieron radicación, reparto, subsanación, devolución, prórroga con registro regional, audiencia, descarga de la versión remitida y gestión de Atlántico. La suite transaccional AAJ-PXX revirtió sus casos y comprobó la conservación de los expedientes existentes.
+- Oracle 003 histórico. Ocho pruebas o subpruebas pasaron con conexión real, incluidos los recorridos anteriores de ambas áreas, la reversión ante fallos, la integridad de historial y el bloqueo entre escritores.
+- Copia aislada del commit en Linux. Pasaron 176 pruebas del backend y el comando general omitió cinco pruebas Oracle optativas. Playwright pasó 50 pruebas de interfaz, 11 funcionales, 9 HTTP y 2 de Entra simulado. Se comprobó la compilación y se reforzó la prueba HTTP con el Host público.
+- Se separó el descubrimiento de pruebas generales de los comprobadores que requieren configuración Oracle privada. Pasaron ESLint y Prettier. El formato de los archivos funcionales se contrastó con `dd4eb7b`.
+- El README apunta a la guía vigente y a la nota de Nginx y systemd. En Linux se archivaron nueve directorios de paquetes o compilaciones de intentos previos en el área privada `sigip-dp/archives`. Se conservaron publicaciones activas, respaldos de reversión y el checkout de UX.
+
+### Ramas históricas integradas
+
+Se verificó que las referencias siguientes eran ancestros tanto de `main` como de `dd4eb7b` y que el repositorio carecía de solicitudes abiertas. El respaldo Git conserva las cuatro referencias y su historial completo.
+
+| Rama | SHA de recuperación |
+| --- | --- |
+| `demo/reunion-final-polish` | `aaa0508226fd79cfa04b4b1b6b4a2512f4178a01` |
+| `feat/alineacion-funcional-raci` | `97927fc7420712c895a95c7ddebb23af22d0f2a0` |
+| `fix/presentation-ready` | `4a50509ca9ea84da570f02e86ab3acc833f38aaf` |
+| `refactor/sigip-mvp` | `7cdc1a8ebd73b20a44cff1c62675c5aae934d97f` |

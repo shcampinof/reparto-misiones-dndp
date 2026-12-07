@@ -26,34 +26,61 @@ const actions = {
 };
 
 const fieldworkForms = {
-  "solicitar-prorroga": { detail: "Justificación", evidence: "Comunicación SGDEA al solicitante con copia al PAG regional", days: true },
+  "solicitar-prorroga": {
+    detail: "Justificación",
+    evidence: "Comunicación SGDEA al solicitante con copia al PAG regional",
+    days: true,
+  },
   "registrar-decision-prorroga": {
-    detail: "Fundamento de la decisión", evidence: "Constancia de decisión del OSNDP",
+    detail: "Fundamento de la decisión",
+    evidence: "Constancia de decisión del OSNDP",
     decisions: { CONCEDIDA: "Concedida", NEGADA: "Negada" },
   },
-  "asentar-decision-prorroga": { evidence: "Referencia del Control de Misiones de Trabajo" },
-  "solicitar-comision": { detail: "Objeto, agenda, itinerario y coordinación previa", evidence: "Referencia de la solicitud en la herramienta institucional" },
+  "asentar-decision-prorroga": {
+    evidence: "Referencia del Control de Misiones de Trabajo",
+  },
+  "solicitar-comision": {
+    detail: "Objeto, agenda, itinerario y coordinación previa",
+    evidence: "Referencia de la solicitud en la herramienta institucional",
+  },
   "verificar-comision": {
-    detail: "Resultado de la verificación", evidence: "Constancia de verificación de requisitos",
-    decisions: { VERIFICADA: "Cumple requisitos", OBSERVADA: "Requiere corrección" },
+    detail: "Resultado de la verificación",
+    evidence: "Constancia de verificación de requisitos",
+    decisions: {
+      VERIFICADA: "Cumple requisitos",
+      OBSERVADA: "Requiere corrección",
+    },
   },
   "registrar-citacion": { evidence: "Referencia de la citación" },
   "registrar-comparecencia": {
-    detail: "Resultado y soporte incorporado al expediente", evidence: "Constancia en el expediente SGDEA",
+    detail: "Resultado y soporte incorporado al expediente",
+    evidence: "Constancia en el expediente SGDEA",
     decisions: { REALIZADA: "Se realizó", NO_REALIZADA: "No se realizó" },
   },
-  "comunicar-falta-capacidad": { detail: "Motivo y alternativas comunicadas", evidence: "Comunicación oficial al solicitante" },
+  "comunicar-falta-capacidad": {
+    detail: "Motivo y alternativas comunicadas",
+    evidence: "Comunicación oficial al solicitante",
+  },
 };
 
 const fieldworkLabels = {
-  PRORROGA: "Prórroga", COMISION: "Comisión", AUDIENCIA: "Audiencia", CAPACIDAD: "Capacidad",
-  SOLICITADA: "Solicitada", CONCEDIDA: "Concedida", NEGADA: "Negada",
-  CONCEDIDA_POR_OSNDP: "Concedida por el OSNDP · Pendiente de registro regional",
+  PRORROGA: "Prórroga",
+  COMISION: "Comisión",
+  AUDIENCIA: "Audiencia",
+  CAPACIDAD: "Capacidad",
+  SOLICITADA: "Solicitada",
+  CONCEDIDA: "Concedida",
+  NEGADA: "Negada",
+  CONCEDIDA_POR_OSNDP:
+    "Concedida por el OSNDP · Pendiente de registro regional",
   NEGADA_POR_OSNDP: "Negada por el OSNDP · Pendiente de registro regional",
   DECISION_ASENTADA: "Decisión asentada",
   TERMINADA_POR_ENTREGA: "Terminada por entrega de informe",
-  VERIFICADA: "Requisitos verificados", OBSERVADA: "Requiere corrección",
-  CITADA: "Citación registrada", REALIZADA: "Realizada", NO_REALIZADA: "No realizada",
+  VERIFICADA: "Requisitos verificados",
+  OBSERVADA: "Requiere corrección",
+  CITADA: "Citación registrada",
+  REALIZADA: "Realizada",
+  NO_REALIZADA: "No realizada",
   COMUNICADA: "Respuesta comunicada",
 };
 
@@ -320,12 +347,27 @@ export function MissionActions({ item, area, token, busy, run }) {
           <ul>
             {item.fieldworkEvents.map((entry) => (
               <li key={entry.id}>
-                <strong>{fieldworkLabels[entry.subject]} · {fieldworkLabels[entry.decision]}</strong>
-                {entry.date && <p>{entry.date} · {entry.modality === "VIRTUAL" ? "Virtual" : "Presencial"}{entry.travelRequired && " · Requiere comisión"}</p>}
+                <strong>
+                  {fieldworkLabels[entry.subject]} ·{" "}
+                  {fieldworkLabels[entry.decision]}
+                </strong>
+                {entry.date && (
+                  <p>
+                    {entry.date} ·{" "}
+                    {entry.modality === "VIRTUAL" ? "Virtual" : "Presencial"}
+                    {entry.travelRequired && " · Requiere comisión"}
+                  </p>
+                )}
                 {entry.days && <p>Días solicitados: {entry.days}</p>}
-                {entry.originalDueDate && <p>Vencimiento original: {entry.originalDueDate}</p>}
-                {entry.dueDate && <p>Vencimiento registrado: {entry.dueDate}</p>}
-                {entry.proposedDueDate && <p>Vencimiento según la decisión: {entry.proposedDueDate}</p>}
+                {entry.originalDueDate && (
+                  <p>Vencimiento original: {entry.originalDueDate}</p>
+                )}
+                {entry.dueDate && (
+                  <p>Vencimiento registrado: {entry.dueDate}</p>
+                )}
+                {entry.proposedDueDate && (
+                  <p>Vencimiento según la decisión: {entry.proposedDueDate}</p>
+                )}
                 {entry.detail && <p>{entry.detail}</p>}
                 {entry.evidence && <p>Constancia: {entry.evidence}</p>}
               </li>
@@ -387,7 +429,9 @@ function MissionActionForm({ action, item, busy, onCommit }) {
   );
   const reviewing = ["verificar-informe", "devolver-informe"].includes(action);
   const fieldwork = fieldworkForms[action];
-  const extension = item.fieldworkEvents?.findLast(({ subject }) => subject === "PRORROGA");
+  const extension = item.fieldworkEvents?.findLast(
+    ({ subject }) => subject === "PRORROGA",
+  );
   const attaching = ["responder-documentos", "entregar-informe"].includes(
     action,
   );
@@ -400,7 +444,8 @@ function MissionActionForm({ action, item, busy, onCommit }) {
     contents.delete("file");
     const payload = { ...Object.fromEntries(contents), submissionId };
     if (contents.has("confirmed")) payload.confirmed = true;
-    if (action === "asentar-decision-prorroga") payload.decisionId = extension.id;
+    if (action === "asentar-decision-prorroga")
+      payload.decisionId = extension.id;
     if (action === "registrar-citacion")
       payload.travelRequired = contents.has("travelRequired");
     if (reviewing) payload.productId = product?.id;
@@ -606,16 +651,31 @@ function MissionActionForm({ action, item, busy, onCommit }) {
           {fieldwork.decisions && (
             <label>
               Decisión
-              <select name="decision" value={decision} onChange={(event) => setDecision(event.target.value)} required>
+              <select
+                name="decision"
+                value={decision}
+                onChange={(event) => setDecision(event.target.value)}
+                required
+              >
                 <option value="">Seleccione</option>
-                {Object.entries(fieldwork.decisions).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                {Object.entries(fieldwork.decisions).map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
               </select>
             </label>
           )}
           {(fieldwork.days || decision === "CONCEDIDA") && (
             <label>
               {fieldwork.days ? "Días solicitados" : "Días autorizados"}
-              <input name="days" type="number" min="1" max={fieldwork.days ? item.maxExtensionDays : extension?.days} required />
+              <input
+                name="days"
+                type="number"
+                min="1"
+                max={fieldwork.days ? item.maxExtensionDays : extension?.days}
+                required
+              />
             </label>
           )}
           {action === "registrar-citacion" && (
@@ -634,7 +694,8 @@ function MissionActionForm({ action, item, busy, onCommit }) {
               </label>
               <label className="check-field">
                 <input name="travelRequired" type="checkbox" />
-                La audiencia presencial requiere desplazamiento fuera de la ciudad
+                La audiencia presencial requiere desplazamiento fuera de la
+                ciudad
               </label>
             </>
           )}

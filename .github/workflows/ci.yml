@@ -3,7 +3,7 @@ name: Calidad continua
 on:
   pull_request:
   push:
-    branches: [main, refactor/sigip-mvp]
+    branches: [main, codex/oracle-linux-development]
 
 permissions:
   contents: read

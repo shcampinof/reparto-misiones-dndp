@@ -1,10 +1,15 @@
 # SIGIP-DP
 
-Sistema de Información para la Gestión Investigativa y Pericial de la Defensoría del Pueblo. Monolito React + Express con estrategias, estados y permisos separados para Investigación y Víctimas.
+Sistema de Información para la Gestión Investigativa y Pericial de la Defensoría del Pueblo. Monolito React + Express con un circuito AAJ-PXX para nuevas misiones y peritajes y acceso a expedientes de Investigación y Víctimas según su régimen.
 
 Repositorio: [shcampinof/reparto-misiones-dndp](https://github.com/shcampinof/reparto-misiones-dndp).
 
-**Estado del 2 de diciembre de 2026:** el servicio de desarrollo utiliza **Oracle como único motor de persistencia**. Los formularios, reparto, documentos, borradores, auditoría y notificaciones están conectados al núcleo relacional. La transferencia de SQLite se verificó íntegramente y el servicio está activo en <http://172.31.76.190>, accesible por la red institucional/VPN.
+El [portal de pruebas](http://172.31.76.190/) usa Oracle y se accede desde la red institucional o la VPN. El código funcional validado el 7 de diciembre de 2026 corresponde a `dd4eb7b`.
+
+- [Guía de pruebas AAJ-PXX por perfil](docs/sigip/44_PRUEBAS_FUNCIONALES_AAJ_PXX.md)
+- [Reglas funcionales](docs/sigip/41_LOGICA_NEGOCIO_AAJ_PXX_2026_12.md) y [diagrama editable](docs/sigip/AAJ_PXX_Flujo_SIGIP_DP.drawio)
+- [Bitácora de cambios y validación](docs/sigip/41_CONSOLIDACION_MVP.md)
+- [Operación del acceso HTTP mediante Nginx y systemd](docs/sigip/43_CORRECCION_ACCESO_HTTP_CLOIDEV.md)
 
 El [informe 41](docs/sigip/41_ORACLE_UNICO_MOTOR_DEL_APLICATIVO.md) detalla la evolución 003, los datos conservados, pruebas reales, configuración y límites. El [informe 40](docs/sigip/40_ESTADO_ACTUAL_Y_SERVICIO_PRUEBAS.md) conserva el despliegue SQLite histórico. Los SQL 001/002 aplicados permanecen congelados.
 
@@ -52,7 +57,7 @@ Para otro entorno, seguir el procedimiento de la guía 41. `oracle:runtime` sepa
 
 ## SSO Entra y publicación
 
-Implementación y solicitud lista para TIC: [guía 42](docs/sigip/42_SSO_ENTRA_Y_PUBLICACION.md).
+El [registro de Entra para TIC](docs/sigip/42_SSO_ENTRA_Y_PUBLICACION.md) documenta la configuración prevista. HTTPS y SSO institucional siguen pendientes de alta y configuración con TIC.
 React usa MSAL/PKCE; Express valida access tokens de SIGIP API con JWKS y carga los
 perfiles habilitados desde Oracle. La evolución 004 está preparada, no aplicada.
 Faltan el registro API/scope/consentimiento, las cuentas piloto y el alta local de
@@ -60,7 +65,7 @@ perfiles. El servicio actual conserva el acceso sintético hasta completar el al
 
 Variables privadas: `frontend/.env.local` (IDs, scope, retorno de desarrollo),
 `frontend/.env.production.local` (retorno del compilado publicado en pruebas) y `.env` activo (API/Oracle).
-`https://cliodev.defensoria.gov.co/` es el ambiente institucional de **pruebas**.
+El nombre `cliodev.defensoria.gov.co` corresponde al ambiente institucional de **pruebas**. La URL HTTP por IP es la validada en esta entrega.
 La URL institucional de producción está pendiente de confirmación. El nombre
 `production` de Vite/Node se refiere al modo optimizado de ejecución, que también
 se usa al publicar el ambiente de pruebas.
@@ -80,7 +85,7 @@ No se reinició el proceso publicado ni se cambió su proxy durante esta entrega
 
 ## Consolidación funcional e interfaz
 
-La [consolidación del MVP](docs/sigip/41_CONSOLIDACION_MVP.md) registra los incrementos de entrega con prórroga pendiente y recálculo controlado cuando no hay candidato. Incluye sus pruebas con dobles y la validación Oracle en un entorno aislado que sigue pendiente; estos cambios no se presentan como desplegados ni como reglas institucionales ratificadas.
+La [consolidación del MVP](docs/sigip/41_CONSOLIDACION_MVP.md) reúne la evidencia del circuito AAJ-PXX en Oracle. El alcance pendiente de autorización incluye suplencia en prórrogas, designación manual, integraciones y habilitaciones periciales institucionales.
 
 La interfaz incorpora [navegación y bandejas orientadas a tareas](docs/sigip/42_UX_UI_ORIENTADA_A_TAREAS.md) y [asistentes de radicación](docs/sigip/43_ASISTENTES_DE_RADICACION_UX.md) con instrucciones por paso, resumen de confirmación, soportes explícitos, borradores visibles y recuperación de errores. La documentación conserva la [evidencia comparativa y de publicación del frontend](docs/ux/radicacion/README.md). El despliegue visual tiene su propio registro y no implica la activación de SSO ni la publicación de todos los cambios del backend.
 
@@ -126,19 +131,14 @@ El Space público histórico `https://huggingface.co/spaces/shcampinof/reparto-m
 
 ## Actualización en GitHub
 
-Desde el checkout principal, comprobar que la rama actual sea `codex/oracle-linux-development` y revisar los cambios antes de confirmarlos:
+La rama de trabajo de este servicio es `codex/oracle-linux-development`. Revisar los cambios y preparar únicamente los archivos de la entrega antes de publicar.
 
 ```bash
 cd /home/RMTDEV/reparto-misiones-dndp
 git status --short --branch
 git fetch origin
-git add -A
-git diff --cached --stat
-git diff --cached --check
-git diff --cached
-git commit -m "feat: consolidar Oracle, SSO y mejoras de radicación"
-git push -u origin codex/oracle-linux-development
-git status --short --branch
+git log --oneline origin/codex/oracle-linux-development..HEAD
+git diff --check origin/codex/oracle-linux-development..HEAD
 ```
 
-`git add -A` incluye todos los cambios locales no ignorados. La configuración privada `.env`, los archivos locales de entorno del frontend, las dependencias, los datos y las compilaciones están excluidos por `.gitignore`. El push publica los commits pendientes y el nuevo commit en esa rama; la integración en `main` se realiza mediante una solicitud de cambios (pull request) en GitHub. Este procedimiento no ejecuta migraciones ni despliega el servicio. El trabajo separado en `codex/ux-radicacion` conserva su propia rama e historial.
+Publicar únicamente los commits revisados en esa rama. La integración en `main` se realiza mediante una solicitud de cambios en GitHub. Mantener la configuración, las credenciales y los datos de prueba fuera de los commits. El trabajo de `codex/ux-radicacion` se gestiona en su propio checkout.

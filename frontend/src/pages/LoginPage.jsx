@@ -43,11 +43,12 @@ export default function LoginPage() {
   }, [institutional]);
 
   const visible = useMemo(
-    () => unifiedMissions
-      ? accounts
-      : accounts.filter(
-          (account) => account.area === area || account.area === "AMBAS",
-        ),
+    () =>
+      unifiedMissions
+        ? accounts
+        : accounts.filter(
+            (account) => account.area === area || account.area === "AMBAS",
+          ),
     [accounts, area, unifiedMissions],
   );
 

@@ -338,14 +338,14 @@ export default function PortalPage() {
         (profileHas(profile, CAPABILITIES.APPROVE_INVESTIGATION, area) ||
           profileHas(profile, CAPABILITIES.APPROVE_VICTIMS, area))
       ? "Verifique las misiones antes del reparto y revise los informes de su ámbito."
-    : profileHas(profile, CAPABILITIES.APPROVE_INVESTIGATION, area)
-      ? "Revise informes y siga los encargos de su ámbito."
-      : profileHas(profile, CAPABILITIES.APPROVE_VICTIMS, area)
-        ? "Revise las solicitudes antes del reparto pericial."
-        : profileHas(profile, CAPABILITIES.EXECUTE_INVESTIGATION, area) ||
-            profileHas(profile, CAPABILITIES.EXECUTE_VICTIMS, area)
-          ? "Consulte sus encargos, registre actuaciones y entregue productos."
-          : "Consulte sus solicitudes o radique una nueva.";
+      : profileHas(profile, CAPABILITIES.APPROVE_INVESTIGATION, area)
+        ? "Revise informes y siga los encargos de su ámbito."
+        : profileHas(profile, CAPABILITIES.APPROVE_VICTIMS, area)
+          ? "Revise las solicitudes antes del reparto pericial."
+          : profileHas(profile, CAPABILITIES.EXECUTE_INVESTIGATION, area) ||
+              profileHas(profile, CAPABILITIES.EXECUTE_VICTIMS, area)
+            ? "Consulte sus encargos, registre actuaciones y entregue productos."
+            : "Consulte sus solicitudes o radique una nueva.";
 
   return (
     <FilePolicyContext.Provider value={data.filePolicy}>
@@ -1132,7 +1132,9 @@ function ServiceCatalog({ area, services, specialties }) {
     specialties.map((specialty) => [specialty.id, specialty.name]),
   );
   const areaServices =
-    area === "COMUN" ? services : services.filter((service) => service.area === area);
+    area === "COMUN"
+      ? services
+      : services.filter((service) => service.area === area);
   const filtered = areaServices.filter((service) =>
     normalize(
       `${service.name} ${service.specialtyIds.map((id) => names.get(id)).join(" ")}`,
@@ -3515,7 +3517,9 @@ function ItemCard({
         <summary>
           Recorrido y actuaciones · {item.activities?.length || 0}
         </summary>
-        {!request.mission && <ProcessStepper area={area} status={item.status} />}
+        {!request.mission && (
+          <ProcessStepper area={area} status={item.status} />
+        )}
         <ActivityHistory item={item} />
         <p>
           Carga al repartir:{" "}

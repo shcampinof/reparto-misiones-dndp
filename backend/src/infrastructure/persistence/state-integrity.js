@@ -39,7 +39,12 @@ export function assertStateHistory(before, draft) {
     for (const item of request.items) {
       const nextItem = next.items.find((entry) => entry.id === item.id);
       if (!nextItem) throw new Error("Items cannot be deleted");
-      for (const field of ["timeline", "subsanationEvents", "reportReviews", "fieldworkEvents"]) {
+      for (const field of [
+        "timeline",
+        "subsanationEvents",
+        "reportReviews",
+        "fieldworkEvents",
+      ]) {
         const previous = item[field] || [];
         if (
           JSON.stringify(previous) !==

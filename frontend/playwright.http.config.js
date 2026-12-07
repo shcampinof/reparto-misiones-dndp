@@ -25,7 +25,8 @@ export default defineConfig({
       HTTPS_CERT_PATH: "",
       ENABLE_PROVISIONAL_RULES: "false",
       JWT_SECRET: "http-browser-test-only-secret-at-least-32-characters",
-      CORS_ORIGINS: "http://sigip-http.test",
+      // The public host must work as a same-origin request.
+      CORS_ORIGINS: "http://localhost:5174",
       BACKUP_DIRECTORY: "",
       LOG_LEVEL: "silent",
     },

@@ -41,6 +41,10 @@ export default [
     },
   },
   {
+    files: ["test/live/*.mjs"],
+    languageOptions: { globals: globals.node },
+  },
+  {
     files: ["src/context/**/*.jsx"],
     rules: { "react-refresh/only-export-components": "off" },
   },

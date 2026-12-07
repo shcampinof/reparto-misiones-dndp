@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => {
     const url = new URL(route.request().url());
     const response = await route.fetch({
       url: `http://127.0.0.1:4017${url.pathname}${url.search}`,
+      headers: { ...route.request().headers(), host: url.host },
     });
     await route.fulfill({ response });
   });

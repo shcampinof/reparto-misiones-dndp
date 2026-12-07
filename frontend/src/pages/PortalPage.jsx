@@ -4,6 +4,7 @@ import {
   WizardFailure,
 } from "../components/IntakeWizard.jsx";
 import logoDefensoria from "../assets/logo-defensoria.png";
+import { DisclosureSummary } from "../components/DisclosureSummary.jsx";
 import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { MaintenancePanel } from "../components/MaintenancePanel.jsx";
 import { DraftPanel } from "../components/DraftPanel.jsx";
@@ -3517,9 +3518,9 @@ function ItemCard({
 
       <ProductFiles item={item} token={token} area={area} />
       <details className="item-history">
-        <summary>
+        <DisclosureSummary>
           Recorrido y actuaciones · {item.activities?.length || 0}
-        </summary>
+        </DisclosureSummary>
         {!request.mission && (
           <ProcessStepper area={area} status={item.status} />
         )}
@@ -3554,14 +3555,14 @@ function ItemCard({
         (operation) => operation.type === "PROBLEMA",
       ) && (
         <details className="reported-problems">
-          <summary>
+          <DisclosureSummary>
             Problemas reportados ·{" "}
             {
               item.operations.filter(
                 (operation) => operation.type === "PROBLEMA",
               ).length
             }
-          </summary>
+          </DisclosureSummary>
           <ul>
             {item.operations
               .filter((operation) => operation.type === "PROBLEMA")
@@ -3576,7 +3577,9 @@ function ItemCard({
         </details>
       )}
       <details className="timeline">
-        <summary>Línea de tiempo · {item.timeline.length} evento(s)</summary>
+        <DisclosureSummary>
+          Línea de tiempo · {item.timeline.length} evento(s)
+        </DisclosureSummary>
         <ol>
           {item.timeline
             .slice()
@@ -5396,7 +5399,9 @@ function AssignmentExplanation({ assignment }) {
     assignment.evaluated?.filter((candidate) => !candidate.eligible) || [];
   return (
     <details className="assignment-explanation">
-      <summary>¿Por qué se seleccionó este responsable?</summary>
+      <DisclosureSummary>
+        ¿Por qué se seleccionó este responsable?
+      </DisclosureSummary>
       <p>
         <strong>{assignment.selectedName || "Sin candidato"}</strong> ·{" "}
         {assignment.selectedReason}

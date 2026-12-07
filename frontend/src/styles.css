@@ -614,14 +614,6 @@ summary:focus-visible {
 .reset-section > summary {
   color: var(--danger);
 }
-.item-history {
-  margin-top: 12px;
-}
-.item-history > summary {
-  cursor: pointer;
-  color: var(--navy);
-  font-size: 14px;
-}
 .result-count {
   margin: 8px 0 12px;
   color: var(--muted);
@@ -1819,17 +1811,6 @@ summary:focus-visible {
   gap: 0.25rem;
 }
 
-.reported-problems {
-  margin-top: 0.8rem;
-  border-top: 1px solid #dce4ef;
-  padding-top: 0.75rem;
-}
-
-.reported-problems summary {
-  cursor: pointer;
-  font-weight: 600;
-}
-
 .reported-problems ul,
 .reported-problems li {
   display: grid;
@@ -2073,17 +2054,64 @@ summary:focus-visible {
   margin-top: 3px;
   color: var(--muted);
 }
+.item-history,
 .assignment-explanation,
-.timeline {
-  margin-top: 13px;
-  border-top: 1px solid var(--line);
+.timeline,
+.reported-problems {
+  margin-top: 8px;
 }
-.assignment-explanation summary,
-.timeline summary {
-  padding: 13px 0 4px;
+details > .disclosure-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 44px;
+  padding: 8px 11px;
+  border: 1px solid #c4d2e3;
+  border-radius: 6px;
+  list-style: none;
+  background: #f6f8fb;
   color: var(--navy);
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
+}
+.disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+.disclosure-summary:focus-visible {
+  outline-color: var(--navy);
+}
+details > .disclosure-summary:hover,
+details[open] > .disclosure-summary {
+  background: var(--blue-soft);
+  border-color: #9eb7d6;
+}
+.disclosure-action {
+  flex: 0 0 auto;
+  padding: 3px 7px;
+  border: 1px solid #adc2db;
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.disclosure-show::before,
+.disclosure-hide::before {
+  margin-right: 5px;
+}
+.disclosure-show::before {
+  content: "+";
+}
+.disclosure-hide::before {
+  content: "−";
+}
+.disclosure-hide,
+details[open] > .disclosure-summary .disclosure-show {
+  display: none;
+}
+details[open] > .disclosure-summary .disclosure-hide {
+  display: inline;
 }
 .assignment-meta {
   display: flex;

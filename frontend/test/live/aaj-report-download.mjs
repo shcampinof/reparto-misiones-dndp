@@ -13,7 +13,12 @@ try {
     ["demo-rjv", true],
     ["demo-pag-victimas", false],
   ]) {
-    const page = await browser.newPage({ acceptDownloads: true });
+    const page = await browser.newPage({
+      acceptDownloads: true,
+      viewport: authorized
+        ? { width: 1440, height: 900 }
+        : { width: 390, height: 844 },
+    });
     try {
       await page.goto(url);
       await page.getByLabel("Perfil de acceso").selectOption(profile);
@@ -23,6 +28,19 @@ try {
         has: page.getByRole("heading", { name: mission, exact: true }),
       });
       await card.waitFor();
+      const timeline = card.locator(".timeline").first();
+      const toggle = timeline.locator(":scope > summary");
+      const show = toggle.getByText("Mostrar", { exact: true });
+      const hide = toggle.getByText("Ocultar", { exact: true });
+      await show.waitFor();
+      await hide.waitFor({ state: "hidden" });
+      await toggle.press("Enter");
+      await hide.waitFor();
+      assert.equal(await timeline.getAttribute("open"), "");
+      await timeline.locator("ol li").first().waitFor();
+      await hide.click();
+      await show.waitFor();
+      assert.equal(await timeline.getAttribute("open"), null);
       const pdf = card.getByRole("button", { name: /^Descargar PDF/ });
       if (authorized) {
         await pdf.waitFor();

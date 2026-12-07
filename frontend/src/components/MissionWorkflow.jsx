@@ -2,6 +2,7 @@ import { useState } from "react";
 import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { apiMissionAction, apiMissionResponseDocument } from "../api";
 import { readPdf, useFilePolicy } from "./file-policy";
+import { DisclosureSummary } from "./DisclosureSummary.jsx";
 
 const actions = {
   verificar: "Verificar y confirmar reparto",
@@ -277,7 +278,7 @@ export function MissionActions({ item, area, token, busy, run }) {
       )}
       {events.length > 0 && (
         <details open={item.status === "EN_SUBSANACION"}>
-          <summary>Requerimientos y respuestas</summary>
+          <DisclosureSummary>Requerimientos y respuestas</DisclosureSummary>
           <ul>
             {events.map((entry, index) => (
               <li key={`${entry.cycle}-${index}`}>
@@ -315,7 +316,7 @@ export function MissionActions({ item, area, token, busy, run }) {
         )}
       {item.reportReviews?.length > 0 && (
         <details>
-          <summary>Historial de verificación</summary>
+          <DisclosureSummary>Historial de verificación</DisclosureSummary>
           <ul>
             {item.reportReviews.map((entry, index) => (
               <li key={`${entry.productId}-${index}`}>
@@ -343,7 +344,9 @@ export function MissionActions({ item, area, token, busy, run }) {
       {item.archive && <p>Archivo registrado: {item.archive.reference}</p>}
       {item.fieldworkEvents?.length > 0 && (
         <details>
-          <summary>Historial de actuaciones complementarias</summary>
+          <DisclosureSummary>
+            Historial de actuaciones complementarias
+          </DisclosureSummary>
           <ul>
             {item.fieldworkEvents.map((entry) => (
               <li key={entry.id}>

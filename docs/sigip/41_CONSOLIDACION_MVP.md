@@ -289,3 +289,7 @@ Se verificó que las referencias siguientes eran ancestros tanto de `main` como 
 - La publicación anterior se puede restaurar desde `dist.before` en el directorio privado de verificación de Linux. La guía de pruebas incluye las comprobaciones visuales.
 
 **Ajuste visual del 7 de diciembre de 2026.** El encabezado usa el azul de la referencia solicitada (`#2F64AD`), el logo sobre fondo blanco redondeado y texto claro para el perfil y sus controles. Pasaron las 15 pruebas de interfaz en Linux. Chromium comprobó la publicación de Nginx a 320, 390 y 1440 píxeles, el acceso al flujo único y los permisos de descarga con Oracle.
+
+**Controles de expansión del expediente.** Los historiales, la explicación del reparto y la línea de tiempo se abren al pulsar en cualquier parte de su encabezado. El control muestra **+ Mostrar** al estar cerrado y **− Ocultar** al estar abierto. El elemento nativo conserva el foco y la activación con Enter y Espacio. Se aplicó el patrón de acción explícita de [GOV.UK](https://design-system.service.gov.uk/components/accordion/) y las pautas de foco y teclado del [Kit UI de GOV.CO](https://www.mintic.gov.co/portal/715/articles-406089_recurso_1.pdf#page=15).
+
+Pasaron 15 pruebas de interfaz y dos recorridos focalizados de Investigación y Víctimas en Linux. La prueba de la misión ficticia `MT2026-00019`, publicada por Nginx con Oracle, comprobó la expansión con teclado, el cierre al pulsar, los estados de los controles a 320, 390 y 1440 píxeles y los permisos de descarga.

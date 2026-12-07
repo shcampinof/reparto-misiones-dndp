@@ -277,3 +277,13 @@ Se verificó que las referencias siguientes eran ancestros tanto de `main` como 
 | `feat/alineacion-funcional-raci` | `97927fc7420712c895a95c7ddebb23af22d0f2a0` |
 | `fix/presentation-ready` | `4a50509ca9ea84da570f02e86ab3acc833f38aaf` |
 | `refactor/sigip-mvp` | `7cdc1a8ebd73b20a44cff1c62675c5aae934d97f` |
+
+## v0.9 — Encabezado institucional y bandeja de misiones
+
+**Fecha** 7 de diciembre de 2026. Ajuste de presentación solicitado durante la preparación de la versión de pruebas. Aplicado al portal AAJ-PXX de `codex/oracle-linux-development`. La rama de trabajo `codex/ux-radicacion` contiene cambios de asistente e interfaz de una base anterior.
+
+- El encabezado incorpora el logo institucional usado en la pantalla de ingreso. El panel de notificaciones se abre debajo del control y queda dentro del ancho visible. La bandeja agrupa filtros, pestañas y expedientes anteriores en una sola superficie, con adaptación para pantallas estrechas.
+- El despliegue actualizó el enlace al compilado del frontend. Nginx entregó el HTML, JavaScript y CSS verificados. La API publicada confirmó persistencia `oracle-transactional`. La actualización no requirió reiniciar el proceso ni aplicar migraciones.
+- Chromium comprobó el acceso único, el logo, el panel de notificaciones, los expedientes anteriores, la clasificación y Atlántico con perfiles de defensor y representante judicial de víctimas. El perfil investigador permitió comprobar la bandeja y el catálogo a 320, 390 y 1440 píxeles. La misión ficticia `MT2026-00019` verificó en la URL publicada la descarga autorizada para el solicitante y la restricción para el PAG.
+- La regresión del compilado final pasó en Linux: 50 pruebas de interfaz, 11 funcionales, 9 HTTP y 2 con Entra simulado. Pasaron ESLint, Prettier y la comprobación de solo lectura de Oracle 19.23 con el esquema 003. La pantalla de Administración conserva el acceso inmediato al panel técnico.
+- La publicación anterior se puede restaurar desde `dist.before` en el directorio privado de verificación de Linux. La guía de pruebas incluye las comprobaciones visuales.

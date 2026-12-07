@@ -2,6 +2,8 @@
 
 El [portal de pruebas](http://172.31.76.190/) está disponible desde la red institucional o la VPN. Ingrese con un perfil de prueba y use datos y anexos ficticios. La bandeja abre en **Misiones de trabajo**. **Ver expedientes anteriores** permite consultar el régimen previo.
 
+Al ingresar, compruebe que el encabezado muestre el logo de la Defensoría del Pueblo y que **Notificaciones** abra y cierre el panel en su lugar. En móvil, compruebe que el encabezado, el buscador, las cuatro bandejas y el catálogo de servicios se puedan consultar sin desplazamiento horizontal.
+
 | Caso | Perfiles | Qué comprobar |
 | --- | --- | --- |
 | Investigación en Bogotá | Defensor/a solicitante, PAG Investigación, investigador que indique el reparto | Radicar una misión penal. Confirmar verificación, número MT y asignación. Solicitar documentación, responderla y registrar el resultado. Entregar, devolver por una causal, reenviar y registrar visto bueno, remisión y archivo. |

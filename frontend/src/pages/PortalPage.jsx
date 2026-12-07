@@ -3,6 +3,7 @@ import {
   WizardStepHeading,
   WizardFailure,
 } from "../components/IntakeWizard.jsx";
+import logoDefensoria from "../assets/logo-defensoria.png";
 import { submissionId as newSubmissionId } from "../utils/submission-id.js";
 import { MaintenancePanel } from "../components/MaintenancePanel.jsx";
 import { DraftPanel } from "../components/DraftPanel.jsx";
@@ -365,8 +366,8 @@ export default function PortalPage() {
         </a>
         <header className="demo-header">
           <div className="demo-brand">
+            <img src={logoDefensoria} alt="Defensoría del Pueblo de Colombia" />
             <strong>SIGIP-DP</strong>
-            <span>Defensoría del Pueblo</span>
           </div>
           {!unified &&
             (data.allowedAreas.length > 1 ? (
@@ -418,7 +419,9 @@ export default function PortalPage() {
           </div>
         </header>
 
-        <main className="demo-content">
+        <main
+          className={`demo-content${isAdmin ? " technical-workspace" : ""}`}
+        >
           <section className="area-heading" aria-label="Contexto de trabajo">
             <div>
               <h1>
@@ -627,17 +630,22 @@ export default function PortalPage() {
             aria-labelledby="inbox-title"
           >
             <div className="section-title">
-              <div>
+              <div className="inbox-heading">
                 <h2 id="inbox-title">
                   {showLegacy && unified
                     ? "Expedientes anteriores"
                     : "Solicitudes y encargos"}
                 </h2>
+                <span>
+                  {requests.length} solicitudes ·{" "}
+                  {requests.reduce((n, r) => n + r.items.length, 0)} encargos en
+                  su alcance
+                </span>
               </div>
               {(legacyCount > 0 || showLegacy) && (
                 <button
                   type="button"
-                  className="detail-button"
+                  className="inbox-history"
                   onClick={() => setShowLegacy((current) => !current)}
                 >
                   {showLegacy
@@ -645,11 +653,6 @@ export default function PortalPage() {
                     : "Ver expedientes anteriores"}
                 </button>
               )}
-              <span>
-                {requests.length} solicitudes ·{" "}
-                {requests.reduce((n, r) => n + r.items.length, 0)} encargos en
-                su alcance
-              </span>
             </div>
             <nav className="role-trays" aria-label="Bandejas del rol">
               {TRAYS.map((entry) => (

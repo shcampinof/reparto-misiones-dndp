@@ -381,42 +381,50 @@ export function NotificationTray({ notifications, token, onChanged }) {
         Notificaciones · {notifications.filter((n) => !n.readAt).length} sin
         leer
       </summary>
-      {error && <p role="alert">{error}</p>}
-      <p>
-        Constancias del aplicativo. Correo institucional pendiente de
-        configuración.
-      </p>
-      {notifications.length ? (
-        <ul>
-          {notifications.map((entry) => (
-            <li key={entry.id}>
-              <strong>{notificationLabel(entry)}</strong> ·{" "}
-              {entry.missionNumber || entry.requestId} · {entry.itemId}
-              <small>
-                {new Date(entry.createdAt).toLocaleString("es-CO", {
-                  timeZone: "America/Bogota",
-                })}{" "}
-                · Correo:{" "}
-                {entry.status === "PENDIENTE_CONFIGURACION"
-                  ? "pendiente de configuración"
-                  : entry.status}
-              </small>
-              {!entry.readAt && (
-                <button type="button" onClick={() => update(entry.id, "read")}>
-                  Marcar como leído
-                </button>
-              )}
-              {entry.status === "FALLIDA" && (
-                <button type="button" onClick={() => update(entry.id, "retry")}>
-                  Reintentar envío fallido
-                </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>Sin avisos nuevos.</p>
-      )}
+      <div className="notification-panel">
+        {error && <p role="alert">{error}</p>}
+        <p>
+          Constancias del aplicativo. Correo institucional pendiente de
+          configuración.
+        </p>
+        {notifications.length ? (
+          <ul>
+            {notifications.map((entry) => (
+              <li key={entry.id}>
+                <strong>{notificationLabel(entry)}</strong> ·{" "}
+                {entry.missionNumber || entry.requestId} · {entry.itemId}
+                <small>
+                  {new Date(entry.createdAt).toLocaleString("es-CO", {
+                    timeZone: "America/Bogota",
+                  })}{" "}
+                  · Correo:{" "}
+                  {entry.status === "PENDIENTE_CONFIGURACION"
+                    ? "pendiente de configuración"
+                    : entry.status}
+                </small>
+                {!entry.readAt && (
+                  <button
+                    type="button"
+                    onClick={() => update(entry.id, "read")}
+                  >
+                    Marcar como leído
+                  </button>
+                )}
+                {entry.status === "FALLIDA" && (
+                  <button
+                    type="button"
+                    onClick={() => update(entry.id, "retry")}
+                  >
+                    Reintentar envío fallido
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>Sin avisos nuevos.</p>
+        )}
+      </div>
     </details>
   );
 }

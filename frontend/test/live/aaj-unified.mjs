@@ -13,6 +13,7 @@ try {
   for (const profile of [
     {
       account: "demo-defensor",
+      viewport: { width: 1440, height: 900 },
       classifications: [
         "DEFENSA_TECNICA",
         "ASUNTOS_PRIVADOS",
@@ -23,12 +24,13 @@ try {
     },
     {
       account: "demo-rjv",
+      viewport: { width: 390, height: 844 },
       classifications: ["VICTIMAS"],
       line: "VICTIMAS",
       caseLabel: "Identificador o radicado",
     },
   ]) {
-    const page = await browser.newPage();
+    const page = await browser.newPage({ viewport: profile.viewport });
     try {
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -54,6 +56,29 @@ try {
       await page
         .getByRole("heading", { name: "Misiones de trabajo", exact: true })
         .waitFor();
+      const header = page.locator(".demo-header");
+      const logo = header.getByRole("img", {
+        name: "Defensoría del Pueblo de Colombia",
+      });
+      await logo.waitFor();
+      assert.ok(await logo.evaluate((img) => img.decode().then(() => true)));
+      assert.ok(
+        await page
+          .locator("html")
+          .evaluate((root) => root.scrollWidth <= root.clientWidth),
+        "La bandeja cabe en la pantalla",
+      );
+      const notifications = header.locator(".notification-tray > summary");
+      const triggerBefore = await notifications.boundingBox();
+      await notifications.click();
+      const panel = header.locator(".notification-panel");
+      await panel.waitFor();
+      const bounds = await panel.boundingBox();
+      assert.ok(
+        bounds.x >= 0 && bounds.x + bounds.width <= profile.viewport.width,
+      );
+      assert.deepEqual(await notifications.boundingBox(), triggerBefore);
+      await notifications.click();
       assert.equal(
         await page.getByRole("navigation", { name: "Cambiar área" }).count(),
         0,
@@ -122,7 +147,7 @@ try {
       }
       assert.deepEqual(errors, []);
       console.log(
-        `${profile.account}: acceso único, bandeja AAJ-PXX y clasificación verificados en navegador.`,
+        `${profile.account}: encabezado, notificaciones, bandeja AAJ-PXX y clasificación verificados a ${profile.viewport.width} px.`,
       );
     } finally {
       await page.close();

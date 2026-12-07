@@ -1,10 +1,12 @@
-# Estado actual y servicio de pruebas SIGIP-DP
+# Estado histórico del servicio de pruebas SIGIP-DP
 
-Actualización del 2-dic-2026: la aplicación fue migrada a **Oracle como único motor activo**. Este informe conserva el estado histórico SQLite del 11-nov; consultar el [informe 41](41_ORACLE_UNICO_MOTOR_DEL_APLICATIVO.md) para implementación, conservación y operación vigentes.
+El entorno activo usa **Oracle 003** y publica la bandeja unificada AAJ-PXX en el [portal de pruebas](http://172.31.76.190/). Para validar la versión vigente, consulte la [guía de pruebas funcionales](44_PRUEBAS_FUNCIONALES_AAJ_PXX.md) y la [bitácora](41_CONSOLIDACION_MVP.md). La [nota de migración a Oracle](41_ORACLE_UNICO_MOTOR_DEL_APLICATIVO.md) describe el corte del 2 de diciembre de 2026.
+
+Los apartados siguientes documentan el entorno SQLite de noviembre de 2026.
 
 Fecha de comprobación: **11 de noviembre de 2026**. Alcance: inventario, compilación y operación del entorno existente. No se implementaron reglas, endpoints ni migraciones nuevas. Fuente funcional desplegada: `699b36e`, rama `codex/oracle-linux-development` en el servidor Linux.
 
-## 1. Qué versión está funcionando
+## 1. Versión activa al 11 de noviembre de 2026
 
 Hay dos líneas de trabajo que deben distinguirse:
 
@@ -15,7 +17,7 @@ Conectar Oracle y validar una escritura interna no equivale a haber migrado el a
 
 El diagnóstico inicial de las guías 00/01 —API en memoria y reparto simulado— describe el prototipo original. Los incrementos posteriores incorporaron persistencia SQLite, autorización y operaciones en servidor. Las guías 30, 33 y 36–39 describen esa evolución; las decisiones funcionales P conservan su estado pendiente.
 
-## 2. Módulos y capacidades actuales
+## 2. Módulos y capacidades al 11 de noviembre de 2026
 
 "Disponible" significa disponible en el entorno de pruebas SQLite; no significa certificado para producción ni implementado de extremo a extremo sobre Oracle.
 
